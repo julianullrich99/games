@@ -1,0 +1,26 @@
+{
+  "name": "games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "platform/shared",
+    "platform/server",
+    "platform/client",
+    "games/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev -w @games/server\" \"npm run dev -w @games/client\"",
+    "build": "npm run build -w @games/server && npm run build -w @games/client",
+    "start": "node platform/server/dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

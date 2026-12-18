@@ -1,0 +1,12 @@
+{
+  "name": "@games/estimate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./server/index.ts",
+    "./client": "./client/index.tsx"
+  },
+  "dependencies": { "@games/shared": "*" },
+  "peerDependencies": { "react": "^18.3.1" }
+}

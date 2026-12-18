@@ -1,0 +1,21 @@
+# Example deployment behind Traefik. Copy next to a checkout, set DOMAIN and ROUTER_NAME in .env.
+services:
+  games:
+    build: ./src
+    image: games:local
+    container_name: games
+    restart: always
+    networks: [traefik]
+    environment:
+      - HANDOFF_FILE=/app/state/handoff.json
+    volumes:
+      - ./state:/app/state
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${ROUTER_NAME}.entrypoints=websecure
+      - traefik.http.routers.${ROUTER_NAME}.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.${ROUTER_NAME}.tls.certresolver=letsencrypt
+      - traefik.http.services.${ROUTER_NAME}.loadbalancer.server.port=8080
+networks:
+  traefik:
+    external: true

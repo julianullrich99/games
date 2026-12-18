@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-night-950 text-white antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100; }
+  .btn-primary { @apply btn bg-accent text-night-950 hover:bg-accent-dark; }
+  .btn-ghost { @apply btn bg-night-700 text-white hover:bg-night-600; }
+  .btn-small { @apply rounded-lg px-3 py-1.5 text-sm; }
+  .card { @apply rounded-2xl bg-night-800 p-4; }
+  .input { @apply w-full rounded-xl border border-night-600 bg-night-900 px-4 py-3 text-lg text-white placeholder-white/30 outline-none focus:border-accent; }
+  .label { @apply mb-1 block text-sm font-medium text-white/60; }
+}

@@ -1,0 +1,23 @@
+import type { GameResult, PlayerInfo } from '@games/shared';
+import { useI18n } from '../i18n';
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+export function Ranking({ result, players, big = false }: { result: GameResult; players: PlayerInfo[]; big?: boolean }) {
+  const { t } = useI18n();
+  const name = (id: string) => players.find(p => p.id === id)?.name ?? '?';
+  return (
+    <div className="card">
+      <h2 className={`mb-3 font-bold ${big ? 'text-4xl' : 'text-xl'}`}>{t('final_ranking')}</h2>
+      <ol className="space-y-2">
+        {result.ranking.map(r => (
+          <li key={r.id} className={`flex items-center gap-3 rounded-xl bg-night-700 px-4 py-2 ${big ? 'text-3xl' : 'text-lg'}`}>
+            <span className="w-10 text-center">{MEDALS[r.place - 1] ?? t('place', { place: r.place })}</span>
+            <span className="flex-1 font-semibold">{name(r.id)}</span>
+            {r.score !== undefined && <span className="text-white/70">{t('points', { count: r.score })}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

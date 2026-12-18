@@ -1,0 +1,277 @@
+import express from 'express';
+import { createServer } from 'http';
+import { existsSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { Server, type Socket } from 'socket.io';
+import type { Ack, ClientToServerEvents, PlayerId, ServerToClientEvents } from '@games/shared';
+import { games, gameListings } from './games';
+import { takeHandoff, writeHandoff } from './handoff';
+import { RoomManager, type Result } from './rooms';
+
+const PORT = Number(process.env.PORT ?? 3000);
+const HANDOFF_FILE = process.env.HANDOFF_FILE ?? '';
+const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS ?? 30 * 60 * 1000);
+const CLIENT_DIST = process.env.CLIENT_DIST ?? join(dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+
+interface SocketData {
+  sessionId: string;
+  code: string | null;
+  /** Player id this socket acts for, or 'tv' for an observer screen */
+  seat: PlayerId | 'tv' | null;
+  name: string;
+}
+
+type GameServerSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
+
+const log = (code: string, area: string, message: string) => console.log(`[${code}] ${area}: ${message}`);
+
+const app = express();
+const http = createServer(app);
+const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(http, {
+  cors: process.env.CLIENT_URL ? { origin: process.env.CLIENT_URL } : undefined,
+  pingInterval: 10_000,
+  pingTimeout: 8_000,
+});
+
+const pendingChanges = new Set<string>();
+
+const rooms = new RoomManager({
+  games,
+  emptyRoomTtlMs: EMPTY_ROOM_TTL_MS,
+  outbox: {
+    changed: code => broadcastSoon(code),
+    cue: (code, cue) => io.to(code).emit('game:cue', { ...cue, serverNow: Date.now() }),
+    deleted: code => {
+      for (const socket of roomSockets(code)) {
+        socket.emit('room:closed');
+        detach(socket);
+      }
+    },
+    log,
+  },
+});
+
+function roomSockets(code: string): GameServerSocket[] {
+  const ids = io.sockets.adapter.rooms.get(code);
+  if (!ids) return [];
+  return [...ids].map(id => io.sockets.sockets.get(id)).filter((s): s is GameServerSocket => !!s);
+}
+
+/** Send room info and each socket's own game view */
+function broadcast(code: string): void {
+  const room = rooms.get(code);
+  if (!room) return;
+  const sockets = roomSockets(code);
+  const info = rooms.info(code, sockets.filter(s => s.data.seat === 'tv').length);
+  if (!info) return;
+  for (const socket of sockets) {
+    const seat = socket.data.seat;
+    if (seat !== 'tv' && !room.players.some(p => p.id === seat)) {
+      // Kicked, or left from another tab
+      socket.emit('room:kicked');
+      detach(socket);
+      continue;
+    }
+    socket.emit('room:state', info);
+    if (seat) {
+      const view = rooms.view(code, seat);
+      if (view) socket.emit('game:view', { ...view, serverNow: Date.now() });
+    }
+  }
+}
+
+/** Recount who is connected after a socket came or went */
+function refreshPresence(code: string): void {
+  const room = rooms.get(code);
+  if (!room) return;
+  const sockets = roomSockets(code);
+  for (const player of room.players) {
+    rooms.presence(code, player.id, sockets.some(s => s.data.seat === player.id));
+  }
+  rooms.devicesChanged(code, sockets.length > 0);
+  broadcastSoon(code); // observer count may have changed
+}
+
+/** Several changes in one tick are sent once */
+function broadcastSoon(code: string): void {
+  if (pendingChanges.has(code)) return;
+  pendingChanges.add(code);
+  queueMicrotask(() => {
+    pendingChanges.delete(code);
+    broadcast(code);
+  });
+}
+
+function attach(socket: GameServerSocket, code: string, seat: PlayerId | 'tv', name: string): void {
+  if (socket.data.code && socket.data.code !== code) detach(socket);
+  socket.data.code = code;
+  socket.data.seat = seat;
+  socket.data.name = name;
+  void socket.join(code);
+  refreshPresence(code);
+}
+
+function detach(socket: GameServerSocket): void {
+  const code = socket.data.code;
+  socket.data.code = null;
+  socket.data.seat = null;
+  if (!code) return;
+  void socket.leave(code);
+  refreshPresence(code);
+}
+
+/** The room and player this socket acts for, or null (not in a room, or a TV) */
+function seated(socket: GameServerSocket): { code: string; player: PlayerId } | null {
+  const { code, seat } = socket.data;
+  return code && seat && seat !== 'tv' ? { code, player: seat } : null;
+}
+
+const notInRoom = { ok: false as const, code: 'not_in_room' };
+const reply = (ack: unknown, res: Result) => { if (typeof ack === 'function') (ack as Ack)(res); };
+
+const SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
+
+io.use((socket, next) => {
+  const sessionId = (socket.handshake.auth as { sessionId?: unknown }).sessionId;
+  if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) return next(new Error('invalid_session'));
+  socket.data = { sessionId, code: null, seat: null, name: '' };
+  next();
+});
+
+io.on('connection', (socket: GameServerSocket) => {
+  socket.on('room:create', (req, ack) => {
+    const res = rooms.create(socket.data.sessionId, req?.name);
+    if (res.ok) attach(socket, res.code, res.sessionId, rooms.get(res.code)!.players[0].name);
+    reply(ack, res);
+  });
+
+  socket.on('room:join', (req, ack) => {
+    const res = rooms.join(socket.data.sessionId, req?.code, req?.name);
+    if (res.ok) {
+      socket.data.sessionId = res.sessionId; // took over a namesake's seat
+      const player = rooms.get(res.code)!.players.find(p => p.id === res.sessionId)!;
+      attach(socket, res.code, res.sessionId, player.name);
+    }
+    reply(ack, res);
+  });
+
+  socket.on('room:observe', (req, ack) => {
+    const room = typeof req?.code === 'string' ? rooms.get(req.code.trim()) : undefined;
+    if (!room) return reply(ack, { ok: false, code: 'room_not_found' });
+    attach(socket, room.code, 'tv', 'TV');
+    log(room.code, 'tv', 'screen connected');
+    reply(ack, { ok: true });
+  });
+
+  socket.on('room:leave', () => {
+    const s = seated(socket);
+    if (s) rooms.leave(s.code, s.player);
+    else detach(socket);
+  });
+
+  socket.on('room:kick', req => {
+    const s = seated(socket);
+    if (s && typeof req?.playerId === 'string') rooms.kick(s.code, s.player, req.playerId);
+  });
+
+  socket.on('room:admin', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.setAdmin(s.code, s.player, String(req?.playerId ?? ''), req?.admin === true) : notInRoom);
+  });
+
+  socket.on('game:settings-request', async (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? await rooms.settingsRequest(s.code, s.player, req?.request) : notInRoom);
+  });
+
+  socket.on('game:select', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.selectGame(s.code, s.player, String(req?.gameId ?? '')) : notInRoom);
+  });
+
+  socket.on('game:config', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.setConfig(s.code, s.player, req?.config) : notInRoom);
+  });
+
+  socket.on('game:start', async ack => {
+    const s = seated(socket);
+    reply(ack, s ? await rooms.start(s.code, s.player) : notInRoom);
+  });
+
+  socket.on('game:end', () => {
+    const s = seated(socket);
+    if (s) rooms.endGame(s.code, s.player);
+  });
+
+  socket.on('game:action', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.action(s.code, s.player, req?.action) : notInRoom);
+  });
+
+  socket.on('debug:log', req => {
+    if (!socket.data.code || typeof req?.message !== 'string') return;
+    const area = String(req.area ?? 'client').slice(0, 20);
+    log(socket.data.code, `client ${socket.data.name} ${area}`, req.message.slice(0, 400));
+  });
+
+  socket.on('disconnect', () => {
+    const code = socket.data.code;
+    socket.data.code = null;
+    if (code) refreshPresence(code);
+  });
+});
+
+// ── HTTP ──────────────────────────────────────────────────────────────────────
+
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, rooms: rooms.all().length });
+});
+
+app.get('/api/games', (_req, res) => {
+  res.json(gameListings);
+});
+
+if (existsSync(CLIENT_DIST)) {
+  app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
+  app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(join(CLIENT_DIST, 'index.html'));
+  });
+}
+
+// ── Start / stop ──────────────────────────────────────────────────────────────
+
+if (HANDOFF_FILE) {
+  const restored = takeHandoff(HANDOFF_FILE);
+  if (restored) {
+    rooms.restore(restored);
+    console.log(`[handoff] resumed ${restored.length} room(s)`);
+  }
+}
+
+http.listen(PORT, () => {
+  console.log(`games server on :${PORT} with ${[...games.keys()].join(', ')}`);
+});
+
+let stopping = false;
+function shutdown(signal: string): void {
+  if (stopping) return;
+  stopping = true;
+  rooms.stopAll();
+  if (HANDOFF_FILE) {
+    try {
+      const snapshot = rooms.snapshot();
+      writeHandoff(HANDOFF_FILE, snapshot);
+      console.log(`[handoff] ${signal}: saved ${snapshot.length} room(s)`);
+    } catch (err) {
+      console.error('[handoff] could not save', err);
+    }
+  }
+  io.close();
+  http.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

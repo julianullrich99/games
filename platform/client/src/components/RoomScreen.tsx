@@ -1,0 +1,372 @@
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { GameSettingsProps, GameUiProps, PlayerInfo, RoomInfo } from '@games/shared';
+import { clientGame, clientGames } from '../games';
+import { LanguageSwitcher, useI18n } from '../i18n';
+import { roomClient, type Seat } from '../socket/roomClient';
+import { useRoom } from '../socket/useRoom';
+import { Qr, joinUrl, tvUrl } from './Qr';
+import { Ranking } from './Ranking';
+
+type Check = (res: { ok: boolean; code?: string; params?: Record<string, string | number> }) => boolean;
+
+export function RoomScreen() {
+  const snap = useRoom();
+  const room = snap.room!;
+  const { t, gameT } = useI18n();
+  const me = snap.seats[0];
+  const isAdmin = !!me && room.admins.includes(me.id);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const leave = () => {
+    if (window.confirm(t('leave_confirm'))) roomClient.leave();
+  };
+  const toLobby = () => {
+    if (room.status === 'ended' || window.confirm(t('back_to_lobby_confirm'))) roomClient.endGame();
+  };
+
+  const inSettings = settingsOpen && room.status === 'lobby' && !!room.gameId;
+
+  return (
+    <div className="mx-auto flex min-h-full max-w-2xl flex-col px-4 pb-8">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 bg-night-950/90 px-4 py-3 backdrop-blur">
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-bold">{room.gameId ? gameT(room.gameId)('name') : t('app_name')}</div>
+          <div className="font-mono text-xs tracking-widest text-white/50">{room.code}</div>
+        </div>
+        {isAdmin && room.status !== 'lobby' && (
+          <button className="btn-ghost btn-small" onClick={toLobby}>{t('back_to_lobby')}</button>
+        )}
+        <LanguageSwitcher />
+        <button className="btn-ghost btn-small" onClick={leave}>{t('leave')}</button>
+      </header>
+
+      {!snap.connected && (
+        <div className="mb-3 rounded-xl bg-coral/20 px-4 py-2 text-sm text-coral">{t('disconnected')}</div>
+      )}
+
+      {room.status !== 'lobby' ? (
+        <GameStage room={room} seats={snap.seats} isAdmin={isAdmin} />
+      ) : inSettings ? (
+        <SettingsScreen room={room} isAdmin={isAdmin} onClose={() => setSettingsOpen(false)} />
+      ) : (
+        <Lobby room={room} seats={snap.seats} isAdmin={isAdmin} onOpenSettings={() => setSettingsOpen(true)} />
+      )}
+    </div>
+  );
+}
+
+// ── Lobby ────────────────────────────────────────────────────────────────────
+
+function useCheck(): [string | null, Check] {
+  const { tError } = useI18n();
+  const [error, setError] = useState<string | null>(null);
+  const check = useCallback<Check>(res => {
+    setError(res.ok ? null : tError(res.code ?? 'internal_error', res.params));
+    return res.ok;
+  }, [tError]);
+  return [error, check];
+}
+
+function Lobby({ room, seats, isAdmin, onOpenSettings }: {
+  room: RoomInfo; seats: Seat[]; isAdmin: boolean; onOpenSettings: () => void;
+}) {
+  const { t, gameT, lang } = useI18n();
+  const [error, check] = useCheck();
+  const [localName, setLocalName] = useState('');
+  const [copied, setCopied] = useState(false);
+  const game = room.gameId ? clientGame(room.gameId) : undefined;
+  const gt = room.gameId ? gameT(room.gameId) : null;
+
+  const addLocal = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!localName.trim()) return;
+    if (check(await roomClient.addLocal(localName.trim()))) setLocalName('');
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(joinUrl(room.code));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { /* no clipboard on http */ }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
+
+      <section className="card flex items-center gap-4">
+        <Qr text={joinUrl(room.code)} className="h-28 w-28 shrink-0" />
+        <div className="min-w-0">
+          <h2 className="font-bold">{t('invite')}</h2>
+          <p className="text-sm text-white/60">{t('invite_hint', { code: room.code })}</p>
+          <div className="mt-1 font-mono text-3xl font-black tracking-[0.3em] text-accent">{room.code}</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="btn-ghost btn-small" onClick={() => void copy()}>{copied ? t('copied') : t('copy_link')}</button>
+            <a className="btn-ghost btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer">📺 {t('open_tv_screen')}</a>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="mb-2 font-bold">{t('players')} ({room.players.length})</h2>
+        <ul className="space-y-1.5">
+          {room.players.map(p => (
+            <PlayerRow key={p.id} player={p} room={room} seats={seats} isAdmin={isAdmin} check={check} />
+          ))}
+        </ul>
+        <form className="mt-3" onSubmit={e => void addLocal(e)}>
+          <label className="label">{t('add_local')}</label>
+          <div className="flex gap-2">
+            <input className="input py-2 text-base" value={localName} maxLength={20} placeholder={t('name_placeholder')} onChange={e => setLocalName(e.target.value)} />
+            <button className="btn-ghost shrink-0" disabled={!localName.trim()}>{t('add')}</button>
+          </div>
+          <p className="mt-1 text-xs text-white/40">{t('add_local_hint')}</p>
+        </form>
+      </section>
+
+      <section className="card">
+        <h2 className="mb-2 font-bold">{isAdmin ? t('choose_game') : t('game')}</h2>
+        {isAdmin ? (
+          <div className="grid gap-2">
+            {clientGames.map(g => (
+              <button
+                key={g.id}
+                onClick={() => void roomClient.selectGame(g.id).then(check)}
+                className={`flex items-center gap-3 rounded-xl p-3 text-left ${g.id === room.gameId ? 'bg-accent/20 ring-2 ring-accent' : 'bg-night-700'}`}
+              >
+                <span className="text-2xl">{gameT(g.id)('icon')}</span>
+                <span>
+                  <span className="block font-bold">{gameT(g.id)('name')}</span>
+                  <span className="block text-sm text-white/60">{gameT(g.id)('tagline')}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : gt ? (
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">{gt('icon')}</span>
+            <span>
+              <span className="block font-bold">{gt('name')}</span>
+              <span className="block text-sm text-white/60">{gt('tagline')}</span>
+            </span>
+          </div>
+        ) : (
+          <p className="text-white/60">{t('admin_choosing')}</p>
+        )}
+
+        {game && gt && (game.Settings || game.SettingsSummary) && (
+          <div className="mt-4 flex items-center gap-3 border-t border-night-600 pt-4">
+            <div className="min-w-0 flex-1 text-sm text-white/70">
+              {game.SettingsSummary && (
+                <Suspense fallback={null}>
+                  <game.SettingsSummary config={room.config} t={gt} lang={lang} />
+                </Suspense>
+              )}
+            </div>
+            {game.Settings && (
+              <button className="btn-ghost btn-small shrink-0" onClick={onOpenSettings}>
+                ⚙ {isAdmin ? t('settings') : t('show_settings')}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {isAdmin ? (
+        <button className="btn-primary py-4 text-lg" disabled={!room.gameId} onClick={() => void roomClient.start().then(check)}>
+          ▶ {room.gameId ? t('start') : t('choose_game_first')}
+        </button>
+      ) : room.gameId ? (
+        <p className="text-center text-white/60">{t('waiting_for_admin')}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function PlayerRow({ player: p, room, seats, isAdmin, check }: {
+  player: PlayerInfo; room: RoomInfo; seats: Seat[]; isAdmin: boolean; check: Check;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const local = seats.some(s => s.id === p.id);
+  const main = seats[0]?.id === p.id;
+  const admin = room.admins.includes(p.id);
+  const canManage = isAdmin && !main;
+  const canRemoveLocal = local && !main;
+
+  return (
+    <li className="rounded-xl bg-night-700">
+      <button
+        className="flex w-full items-center gap-2 px-3 py-2 text-left"
+        disabled={!canManage && !canRemoveLocal}
+        onClick={() => setOpen(o => !o)}
+      >
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.online ? 'bg-mint' : 'bg-white/20'}`} />
+        <span className={`flex-1 font-medium ${p.online ? '' : 'text-white/40'}`}>
+          {p.name}
+          {admin && <span title={t('admin')}> 👑</span>}
+          {local && <span className="ml-2 text-xs text-white/40">{t('on_this_device')}</span>}
+          {!p.online && <span className="ml-2 text-xs text-white/40">{t('offline')}</span>}
+        </span>
+        {(canManage || canRemoveLocal) && <span className="text-white/40">{open ? '▴' : '▾'}</span>}
+      </button>
+      {open && (
+        <div className="flex flex-wrap gap-2 px-3 pb-3">
+          {canManage && (
+            <button
+              className="btn-ghost btn-small bg-night-600"
+              onClick={() => void roomClient.setAdmin(p.id, !admin).then(r => { if (check(r)) setOpen(false); })}
+            >
+              {admin ? t('remove_admin') : `👑 ${t('make_admin')}`}
+            </button>
+          )}
+          {canRemoveLocal ? (
+            <button className="btn-ghost btn-small bg-night-600" onClick={() => roomClient.removeLocal(p.id)}>{t('remove')}</button>
+          ) : canManage && (
+            <button
+              className="btn-ghost btn-small bg-night-600 text-coral"
+              onClick={() => window.confirm(t('kick_confirm', { name: p.name })) && roomClient.kick(p.id)}
+            >
+              {t('kick')}
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+/** The game's own settings screen; the platform only adds the title bar and "Done" */
+function SettingsScreen({ room, isAdmin, onClose }: { room: RoomInfo; isAdmin: boolean; onClose: () => void }) {
+  const { t, gameT, lang, tError } = useI18n();
+  const [error, check] = useCheck();
+  const game = clientGame(room.gameId!);
+  const gt = useMemo(() => gameT(room.gameId!), [gameT, room.gameId]);
+
+  const onChange = useCallback<GameSettingsProps['onChange']>(async config => {
+    const res = await roomClient.setConfig(config);
+    check(res);
+    return res.ok ? null : tError(res.code, res.params);
+  }, [check, tError]);
+
+  const request = useCallback<GameSettingsProps['request']>(async req => {
+    const res = await roomClient.settingsRequest(req);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return res.ok ? { ok: true, data: res.data as any } : { ok: false, error: tError(res.code, res.params) };
+  }, [tError]);
+
+  if (!game?.Settings) return null;
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <button className="btn-ghost btn-small" onClick={onClose}>← {t('back')}</button>
+        <h2 className="flex-1 truncate text-lg font-bold">{gt('icon')} {t('settings')}</h2>
+        <button className="btn-primary btn-small" onClick={onClose}>{t('done')}</button>
+      </div>
+      {!isAdmin && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-white/60">{t('settings_read_only')}</div>}
+      {error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
+      <Suspense fallback={<div className="text-white/50">…</div>}>
+        <game.Settings
+          config={room.config}
+          readOnly={!isAdmin}
+          onChange={onChange}
+          request={request}
+          players={room.players}
+          t={gt}
+          lang={lang}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+// ── Game ─────────────────────────────────────────────────────────────────────
+
+function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; isAdmin: boolean }) {
+  const { t, gameT, lang, tError } = useI18n();
+  const game = room.gameId ? clientGame(room.gameId) : undefined;
+  const [activeId, setActiveId] = useState(seats[0]?.id);
+  const [cover, setCover] = useState<string | null>(null);
+  const prevNeeds = useRef<Record<string, boolean>>({});
+
+  // Shared phone: whoever has to act gets the screen, behind a "pass the phone" cover
+  useEffect(() => {
+    const needs = Object.fromEntries(seats.map(s => [s.id, !!s.view?.needsAction]));
+    const active = seats.find(s => s.id === activeId) ?? seats[0];
+    if (active && !needs[active.id]) {
+      const next = seats.find(s => needs[s.id] && !prevNeeds.current[s.id]) ?? seats.find(s => needs[s.id]);
+      if (next && next.id !== active.id) {
+        setActiveId(next.id);
+        if (seats.length > 1) setCover(next.id);
+      }
+    }
+    prevNeeds.current = needs;
+  }, [seats, activeId]);
+
+  const seat = seats.find(s => s.id === activeId) ?? seats[0];
+  const player = room.players.find(p => p.id === seat?.id);
+  const spectator = !player || player.spectator;
+  const gt = useMemo(() => gameT(room.gameId ?? ''), [gameT, room.gameId]);
+
+  if (!game || !seat) return null;
+  const msg = seat.view;
+  const props: GameUiProps | null = msg && {
+    view: msg.view,
+    me: spectator ? null : seat.id,
+    players: room.players,
+    result: msg.result,
+    t: gt,
+    lang,
+    serverTime: roomClient.serverTime,
+    onCue: roomClient.onCue,
+    send: async action => {
+      const res = await roomClient.action(seat.id, action);
+      return res.ok ? null : tError(res.code, res.params);
+    },
+  };
+
+  const coverName = cover && seats.find(s => s.id === cover)?.name;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {seats.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {seats.map(s => (
+            <button
+              key={s.id}
+              onClick={() => { setActiveId(s.id); setCover(null); }}
+              className={`btn-small btn ${s.id === seat.id ? 'bg-accent text-night-950' : 'bg-night-700'}`}
+            >
+              {s.name}{s.view?.needsAction && ' •'}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {spectator && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-white/60">{t('watching')}</div>}
+
+      {coverName ? (
+        <button onClick={() => setCover(null)} className="card flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+          <span className="text-6xl">📱</span>
+          <span className="text-2xl font-bold">{t('pass_to', { name: coverName })}</span>
+          <span className="btn-primary mt-2">{t('your_turn')} – {coverName}</span>
+        </button>
+      ) : (
+        <>
+          {msg?.result && <Ranking result={msg.result} players={room.players} />}
+          {props && (
+            <Suspense fallback={<div className="text-white/50">…</div>}>
+              <game.Game {...props} />
+            </Suspense>
+          )}
+          {room.status === 'ended' && isAdmin && (
+            <button className="btn-primary py-4 text-lg" onClick={() => roomClient.endGame()}>↻ {t('play_again')}</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
