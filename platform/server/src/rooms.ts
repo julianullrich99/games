@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from 'crypto';
 import {
   GameError,
+  defaultAvatar,
+  isAvatar,
   nextRandom,
   type AnyGamePlugin,
   type ErrorMessage,
@@ -10,7 +12,9 @@ import {
   type PlayerId,
   type RoomInfo,
   type RoomStatus,
+  type RoomSummary,
   type SeatInfo,
+  type TeamInfo,
   type Viewer,
 } from '@games/shared';
 
@@ -22,6 +26,7 @@ import {
 export interface Player {
   id: PlayerId;
   name: string;
+  avatar: string;
   online: boolean;
   spectator: boolean;
 }
@@ -46,7 +51,10 @@ export interface Room {
   gameId: string | null;
   config: unknown;
   players: Player[];
+  teams: TeamInfo[];
   game: GameRuntime | null;
+  /** Background music volume on TV screens (0–1) */
+  tvMusic: number;
   /** Since when nobody (player or TV) is connected; null while someone is */
   emptySince: number | null;
 }
@@ -80,6 +88,7 @@ const fail = (code: string, params?: Record<string, string | number>): { ok: fal
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I / O
 const MAX_NAME = 20;
 const MAX_PLAYERS_PER_ROOM = 30;
+const MAX_TEAMS = 8;
 
 export function cleanName(name: unknown): string | null {
   if (typeof name !== 'string') return null;
@@ -124,7 +133,7 @@ export class RoomManager {
 
   // ── Lobby ─────────────────────────────────────────────────────────────────
 
-  create(sessionId: string, rawName: unknown): Result<{ code: string; sessionId: string }> {
+  create(sessionId: string, rawName: unknown, rawAvatar?: unknown): Result<{ code: string; sessionId: string }> {
     const name = cleanName(rawName);
     if (!name) return fail('invalid_name');
     const code = this.newCode();
@@ -134,7 +143,9 @@ export class RoomManager {
       status: 'lobby',
       gameId: null,
       config: null,
-      players: [{ id: sessionId, name, online: true, spectator: false }],
+      players: [{ id: sessionId, name, avatar: isAvatar(rawAvatar) ? rawAvatar : defaultAvatar(name), online: true, spectator: false }],
+      teams: [],
+      tvMusic: 0.5,
       game: null,
       emptySince: null,
     };
@@ -148,7 +159,7 @@ export class RoomManager {
    * Join or rejoin. Same session → back in your seat. Name of an offline player → take over that
    * seat (you get their session id). Name of an online player → name_taken.
    */
-  join(sessionId: string, rawCode: unknown, rawName: unknown): Result<{ code: string; sessionId: string }> {
+  join(sessionId: string, rawCode: unknown, rawName: unknown, rawAvatar?: unknown): Result<{ code: string; sessionId: string }> {
     const room = typeof rawCode === 'string' ? this.get(rawCode.trim()) : undefined;
     if (!room) return fail('room_not_found');
     const name = cleanName(rawName);
@@ -159,18 +170,20 @@ export class RoomManager {
     if (own) {
       if (namesake && namesake !== own) return fail('name_taken');
       own.name = name;
+      if (isAvatar(rawAvatar)) own.avatar = rawAvatar;
       this.setOnline(room, own, true);
       return { ok: true, code: room.code, sessionId };
     }
     if (namesake) {
       if (namesake.online) return fail('name_taken');
       this.out.log(room.code, 'room', `${name} took over their seat again`);
+      if (isAvatar(rawAvatar)) namesake.avatar = rawAvatar;
       this.setOnline(room, namesake, true);
       return { ok: true, code: room.code, sessionId: namesake.id };
     }
     if (room.players.length >= MAX_PLAYERS_PER_ROOM) return fail('room_full');
     const spectator = room.status !== 'lobby';
-    room.players.push({ id: sessionId, name, online: true, spectator });
+    room.players.push({ id: sessionId, name, avatar: isAvatar(rawAvatar) ? rawAvatar : defaultAvatar(name), online: true, spectator });
     this.out.log(room.code, 'room', `${name} joined${spectator ? ' (spectator)' : ''}`);
     this.touch(room);
     this.out.changed(room.code);
@@ -198,6 +211,27 @@ export class RoomManager {
     }
   }
 
+  setAvatar(code: string, by: PlayerId, avatar: unknown): Result {
+    const room = this.get(code);
+    const player = room?.players.find(p => p.id === by);
+    if (!room || !player) return fail('not_in_room');
+    if (!isAvatar(avatar)) return fail('invalid_avatar');
+    player.avatar = avatar;
+    this.out.changed(room.code);
+    return { ok: true };
+  }
+
+  setTvMusic(code: string, by: PlayerId, volume: unknown): Result {
+    const room = this.get(code);
+    if (!room) return fail('room_not_found');
+    if (!room.admins.includes(by)) return fail('not_admin');
+    const v = Number(volume);
+    if (!Number.isFinite(v)) return fail('invalid_value');
+    room.tvMusic = Math.min(1, Math.max(0, Math.round(v * 100) / 100));
+    this.out.changed(room.code);
+    return { ok: true };
+  }
+
   leave(code: string, playerId: PlayerId): void {
     const room = this.get(code);
     if (room) this.removePlayer(room, playerId, 'left');
@@ -211,6 +245,105 @@ export class RoomManager {
     if (!room.players.some(p => p.id === target)) return fail('player_not_found');
     this.removePlayer(room, target, 'kicked');
     return { ok: true };
+  }
+
+  // ── Teams (lobby only; everyone manages their own team) ───────────────────
+
+  createTeam(code: string, by: PlayerId, rawName: unknown): Result {
+    const room = this.lobbyMember(code, by);
+    if ('ok' in room) return room;
+    const name = cleanName(rawName);
+    if (!name) return fail('invalid_team_name');
+    if (room.teams.some(t => t.name.toLowerCase() === name.toLowerCase())) return fail('team_name_taken');
+    if (room.teams.length >= MAX_TEAMS) return fail('too_many_teams', { max: MAX_TEAMS });
+    this.dropFromTeams(room, by);
+    room.teams.push({ id: randomUUID().slice(0, 8), name, playerIds: [by] });
+    this.out.changed(room.code);
+    return { ok: true };
+  }
+
+  joinTeam(code: string, by: PlayerId, teamId: unknown): Result {
+    const room = this.lobbyMember(code, by);
+    if ('ok' in room) return room;
+    const team = room.teams.find(t => t.id === teamId);
+    if (!team) return fail('team_not_found');
+    if (team.playerIds.includes(by)) return { ok: true };
+    this.dropFromTeams(room, by);
+    team.playerIds.push(by);
+    this.out.changed(room.code);
+    return { ok: true };
+  }
+
+  leaveTeam(code: string, by: PlayerId): Result {
+    const room = this.lobbyMember(code, by);
+    if ('ok' in room) return room;
+    this.dropFromTeams(room, by);
+    this.out.changed(room.code);
+    return { ok: true };
+  }
+
+  private lobbyMember(code: string, by: PlayerId): Room | ({ ok: false } & ErrorMessage) {
+    const room = this.get(code);
+    if (!room) return fail('room_not_found');
+    if (!room.players.some(p => p.id === by)) return fail('not_in_room');
+    if (room.status === 'playing') return fail('game_running');
+    return room;
+  }
+
+  /** Remove a player from every team; empty teams disappear */
+  private dropFromTeams(room: Room, playerId: PlayerId): void {
+    for (const t of room.teams) t.playerIds = t.playerIds.filter(id => id !== playerId);
+    room.teams = room.teams.filter(t => t.playerIds.length > 0);
+  }
+
+  /** Open rooms for the start page: someone is connected */
+  summaries(): RoomSummary[] {
+    return this.all()
+      .filter(r => r.players.some(p => p.online))
+      .map(r => ({
+        code: r.code,
+        gameId: r.gameId,
+        status: r.status,
+        host: r.players.find(p => p.id === r.admins[0])?.name ?? r.players[0]?.name ?? '',
+        players: r.players.length,
+        online: r.players.filter(p => p.online).length,
+      }));
+  }
+
+  /** Change config from game server code (e.g. after a login), bypassing the admin check */
+  updateConfig(code: string, gameId: string, update: (config: unknown) => unknown): Result {
+    const room = this.get(code);
+    if (!room || room.gameId !== gameId) return fail('room_not_found');
+    const checked = this.plugin(room).validateConfig(update(structuredClone(room.config)));
+    if ('error' in checked) return fail(checked.error);
+    room.config = checked.config;
+    this.out.changed(room.code);
+    this.prepare(room);
+    return { ok: true };
+  }
+
+  /** Let the game get ready for its config (e.g. load a deck) before anyone presses start */
+  private prepare(room: Room): void {
+    const plugin = this.plugin(room);
+    if (!plugin.prepare) return;
+    try {
+      plugin.prepare(structuredClone(room.config), {
+        room: room.code,
+        player: room.admins[0],
+        admin: true,
+        log: (area, message) => this.out.log(room.code, area, message),
+      });
+    } catch (err) {
+      this.out.log(room.code, 'game', `prepare failed: ${err}`);
+    }
+  }
+
+  /** Action from game server code (HTTP route, external callback) into the running game */
+  systemDispatch(code: string, gameId: string, action: unknown): Result {
+    const room = this.get(code);
+    if (!room || room.gameId !== gameId) return fail('room_not_found');
+    if (room.status !== 'playing' || !room.game) return fail('no_game_running');
+    return this.dispatch(room, 'system', action);
   }
 
   /** Admin: make another player an admin, or take it back (there is always at least one) */
@@ -232,16 +365,18 @@ export class RoomManager {
   }
 
   /** Settings screen asks the game something (e.g. search a playlist). Lobby only, any player. */
-  async settingsRequest(code: string, by: PlayerId, request: unknown): Promise<Result<{ data: unknown }>> {
+  async settingsRequest(code: string, by: PlayerId | 'tv', request: unknown): Promise<Result<{ data: unknown }>> {
     const room = this.get(code);
     if (!room) return fail('room_not_found');
-    if (!room.players.some(p => p.id === by)) return fail('not_in_room');
+    if (by !== 'tv' && !room.players.some(p => p.id === by)) return fail('not_in_room');
     if (!room.gameId) return fail('no_game_selected');
     const plugin = this.plugin(room);
     if (!plugin.settingsRequest) return fail('not_allowed');
     try {
       const data = await plugin.settingsRequest(structuredClone(room.config), request, {
-        admin: room.admins.includes(by),
+        room: room.code,
+        player: by,
+        admin: by !== 'tv' && room.admins.includes(by),
         log: (area, message) => this.out.log(room.code, area, message),
       });
       return { ok: true, data: data ?? null };
@@ -266,6 +401,7 @@ export class RoomManager {
     this.backToLobby(room);
     this.out.log(room.code, 'room', `game: ${gameId}`);
     this.out.changed(room.code);
+    this.prepare(room);
     return { ok: true };
   }
 
@@ -279,6 +415,7 @@ export class RoomManager {
     if ('error' in checked) return fail(checked.error);
     room.config = checked.config;
     this.out.changed(room.code);
+    this.prepare(room);
     return { ok: true };
   }
 
@@ -286,12 +423,16 @@ export class RoomManager {
     const room = this.get(code);
     if (!room) return fail('room_not_found');
     if (!room.admins.includes(by)) return fail('not_admin');
-    if (room.status === 'playing' || this.starting.has(room.code)) return fail('game_running');
+    if (this.starting.has(room.code)) return fail('game_starting');
+    if (room.status === 'playing') return fail('game_running');
     if (!room.gameId) return fail('no_game_selected');
     const plugin = this.plugin(room);
     const checked = plugin.validateConfig(room.config);
     if ('error' in checked) return fail(checked.error);
-    const seats: SeatInfo[] = room.players.map(p => ({ id: p.id, name: p.name }));
+    const teams = plugin.meta.teams ? room.teams.filter(t => t.playerIds.length > 0) : [];
+    const teamOf = (id: PlayerId) => teams.find(t => t.playerIds.includes(id))?.id ?? null;
+    if (teams.length > 0 && room.players.some(p => !teamOf(p.id))) return fail('not_everyone_in_team');
+    const seats: SeatInfo[] = room.players.map(p => ({ id: p.id, name: p.name, teamId: teamOf(p.id) }));
     if (seats.length < plugin.meta.minPlayers) return fail('too_few_players', { min: plugin.meta.minPlayers });
     if (seats.length > plugin.meta.maxPlayers) return fail('too_many_players', { max: plugin.meta.maxPlayers });
 
@@ -304,6 +445,8 @@ export class RoomManager {
     };
     try {
       const state = await plugin.setup(seats, checked.config, {
+        room: room.code,
+        teams: teams.length > 0 ? structuredClone(teams) : null,
         now: this.clock.now(),
         random,
         log: (area, message) => this.out.log(room.code, area, message),
@@ -373,6 +516,7 @@ export class RoomManager {
     const now = this.clock.now();
     const gen = this.generation.get(room.code) ?? 0;
     const ctx: GameContext<unknown> = {
+      room: room.code,
       now,
       random: () => {
         const r = nextRandom(seed);
@@ -430,11 +574,13 @@ export class RoomManager {
     return {
       code: room.code,
       admins: [...room.admins],
+      teams: structuredClone(room.teams),
       status: room.status,
       gameId: room.gameId,
       config: room.config,
       players: room.players.map(p => ({ ...p })),
       observers,
+      tvMusic: room.tvMusic,
     };
   }
 
@@ -464,6 +610,9 @@ export class RoomManager {
   restore(rooms: Room[]): void {
     const now = this.clock.now();
     for (const room of rooms) {
+      if (!Array.isArray(room.teams)) room.teams = [];
+      if (typeof room.tvMusic !== 'number') room.tvMusic = 0.5;
+      for (const p of room.players) if (!isAvatar(p.avatar)) p.avatar = defaultAvatar(p.name);
       // Handoff from a version with a single owner
       const legacy = room as Room & { ownerId?: PlayerId };
       if (!Array.isArray(room.admins)) room.admins = legacy.ownerId ? [legacy.ownerId] : [room.players[0]?.id].filter(Boolean);
@@ -534,6 +683,7 @@ export class RoomManager {
     const player = room.players.find(p => p.id === playerId);
     if (!player) return;
     room.players = room.players.filter(p => p.id !== playerId);
+    this.dropFromTeams(room, playerId);
     this.out.log(room.code, 'room', `${player.name} ${how}`);
     room.admins = room.admins.filter(id => id !== playerId);
     if (room.admins.length === 0 && room.players.length > 0) {
@@ -612,6 +762,9 @@ export class RoomManager {
     this.cancelDelete(code);
     this.bumpGeneration(code);
     this.rooms.delete(code);
+    for (const plugin of this.games.values()) {
+      try { plugin.server?.roomDeleted?.(code); } catch (err) { this.out.log(code, 'game', `roomDeleted failed: ${err}`); }
+    }
     this.out.log(code, 'room', 'deleted');
     this.out.deleted(code);
   }

@@ -206,3 +206,62 @@ describe('RoomManager', () => {
     expect(rooms.get(code)!.config).toEqual({ start: 3 });
   });
 });
+
+describe('teams', () => {
+  it('builds teams in the lobby and hands them to setup', async () => {
+    const { clock } = fakeClock();
+    let seen: { seats: unknown; teams: unknown } | null = null;
+    const teamGame = defineGame<{ n: number }, unknown, Record<string, never>, unknown>({
+      id: 'teamgame',
+      meta: { minPlayers: 2, maxPlayers: 8, tv: false, teams: true },
+      defaultConfig: {},
+      validateConfig: () => ({ config: {} }),
+      setup: (seats, _config, ctx) => { seen = { seats, teams: ctx.teams }; return { n: 0 }; },
+      onAction: s => s,
+      viewFor: s => s,
+      result: () => null,
+    });
+    const outbox: Outbox = { changed: () => {}, cue: () => {}, deleted: () => {}, log: () => {} };
+    const rooms = new RoomManager({ games: new Map<string, AnyGamePlugin>([['teamgame', teamGame], ['counter', counter]]), outbox, clock });
+    const { code } = ok(rooms.create('aaaaaaaa', 'Anna'));
+    ok(rooms.selectGame(code, 'aaaaaaaa', 'teamgame'));
+    ok(rooms.join('bbbbbbbb', code, 'Ben'));
+    ok(rooms.join('cccccccc', code, 'Cem'));
+    ok(rooms.createTeam(code, 'aaaaaaaa', 'Rot'));
+    expect(rooms.createTeam(code, 'bbbbbbbb', 'rot')).toMatchObject({ ok: false, code: 'team_name_taken' });
+    ok(rooms.createTeam(code, 'bbbbbbbb', 'Blau'));
+    const [rot, blau] = rooms.info(code, 0)!.teams;
+    ok(rooms.joinTeam(code, 'cccccccc', rot.id));
+    expect(await rooms.start(code, 'aaaaaaaa')).toMatchObject({ ok: true });
+    expect(seen!.teams).toEqual([
+      { id: rot.id, name: 'Rot', playerIds: ['aaaaaaaa', 'cccccccc'] },
+      { id: blau.id, name: 'Blau', playerIds: ['bbbbbbbb'] },
+    ]);
+    expect(rooms.createTeam(code, 'aaaaaaaa', 'Grün')).toMatchObject({ ok: false, code: 'game_running' });
+    ok(rooms.endGame(code, 'aaaaaaaa'));
+    // Ben leaves his team: it disappears, and Ben is now without team
+    ok(rooms.leaveTeam(code, 'bbbbbbbb'));
+    expect(rooms.info(code, 0)!.teams.map(t => t.name)).toEqual(['Rot']);
+    expect(await rooms.start(code, 'aaaaaaaa')).toMatchObject({ ok: false, code: 'not_everyone_in_team' });
+    // A game without team support ignores the teams
+    ok(rooms.selectGame(code, 'aaaaaaaa', 'counter'));
+    expect(await rooms.start(code, 'aaaaaaaa')).toMatchObject({ ok: true });
+    // Leaving the room drops you from your team
+    rooms.leave(code, 'cccccccc');
+    expect(rooms.info(code, 0)!.teams[0].playerIds).toEqual(['aaaaaaaa']);
+  });
+
+  it('lets game server code change config and send actions; lists open rooms', async () => {
+    const { rooms } = setup();
+    const { code } = lobby(rooms);
+    expect(rooms.summaries()).toEqual([{ code, gameId: 'counter', status: 'lobby', host: 'Anna', players: 1, online: 1 }]);
+    ok(rooms.updateConfig(code, 'counter', c => ({ ...(c as object), start: 40 })));
+    expect(rooms.updateConfig(code, 'other', c => c)).toMatchObject({ ok: false, code: 'room_not_found' });
+    expect(rooms.systemDispatch(code, 'counter', { type: 'tick' })).toMatchObject({ ok: false, code: 'no_game_running' });
+    ok(await rooms.start(code, 'aaaaaaaa'));
+    ok(rooms.systemDispatch(code, 'counter', { type: 'tick' }));
+    expect(rooms.view(code, 'tv')!.view).toMatchObject({ total: 140 });
+    rooms.presence(code, 'aaaaaaaa', false);
+    expect(rooms.summaries()).toEqual([]);
+  });
+});

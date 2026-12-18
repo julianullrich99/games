@@ -8,6 +8,10 @@ services:
     networks: [traefik]
     environment:
       - HANDOFF_FILE=/app/state/handoff.json
+      - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID}
+      - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
+      - SPOTIFY_MARKET=${SPOTIFY_MARKET:-DE}
+      - MUSICBRAINZ_CONTACT=${MUSICBRAINZ_CONTACT}
     volumes:
       - ./state:/app/state
     labels:

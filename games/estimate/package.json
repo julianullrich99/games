@@ -7,6 +7,11 @@
     "./server": "./server/index.ts",
     "./client": "./client/index.tsx"
   },
-  "dependencies": { "@games/shared": "*" },
-  "peerDependencies": { "react": "^18.3.1" }
+  "dependencies": {
+    "@games/shared": "*",
+    "@games/ui": "*"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
 }

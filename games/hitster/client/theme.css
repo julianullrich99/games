@@ -1,0 +1,124 @@
+/* Hitster · Design A "Vinyl-Nacht" */
+@import '@fontsource/bricolage-grotesque/800.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+.hx {
+  --bg: #140f1c;
+  --surface: #1f1829;
+  --surface-2: #241c30;
+  --surface-3: #2a2136;
+  --track-off: #3a2f47;
+  --fg: #f7f1fa;
+  --muted: #b4a8c0;
+  --pink: #ff4fa3;
+  --pink-text: #ff8cc4;
+  --amber: #ffb547;
+  --amber-rim: #9a6412;
+  --glow-btn: 0 8px 28px rgba(255, 79, 163, 0.45);
+  --glow-year: 0 0 40px rgba(255, 181, 71, 0.45);
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--fg);
+}
+.hx-display { font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+.hx-muted { color: var(--muted); }
+.hx-pink { color: var(--pink-text); }
+.hx-amber { color: var(--amber); }
+.hx-surface { background: var(--surface); }
+.hx-surface-2 { background: var(--surface-2); }
+.hx-surface-3 { background: var(--surface-3); }
+.hx-stage { background: radial-gradient(120% 60% at 50% 30%, #3a1435, var(--bg) 62%); }
+
+/* Buttons: touch targets ≥ 44px */
+.hx-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 18px; border-radius: 14px; font-weight: 700;
+  transition: transform 0.08s ease, opacity 0.15s ease; -webkit-tap-highlight-color: transparent;
+}
+.hx-btn:active:not(:disabled) { transform: scale(0.97); }
+.hx-btn:disabled { opacity: 0.4; }
+.hx-btn-primary { background: var(--pink); color: #fff; box-shadow: var(--glow-btn); }
+.hx-btn-secondary { background: var(--surface-2); color: var(--fg); }
+.hx-btn-amber { background: var(--amber); color: #2a1a05; }
+.hx-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface-3); color: var(--fg); }
+.hx-icon-btn:disabled { opacity: 0.35; }
+
+.hx-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+
+/* Coin */
+.hx-coin {
+  display: inline-block; width: 16px; height: 16px; border-radius: 999px; flex: none;
+  background: radial-gradient(circle at 35% 35%, #ffd58a, var(--amber) 60%);
+  box-shadow: inset 0 0 0 2px var(--amber-rim);
+}
+
+/* Progress dots / bars */
+.hx-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--track-off); }
+.hx-dot.on { background: var(--pink); }
+.hx-bar { height: 8px; flex: 1; border-radius: 4px; background: var(--track-off); }
+.hx-bar.on { background: var(--amber); }
+.hx-bar.new { background: var(--amber); box-shadow: 0 0 14px rgba(255, 181, 71, 0.8); animation: hx-glow 1.2s ease-in-out infinite alternate; }
+
+/* Timeline cards */
+.hx-card { background: var(--surface); border-radius: 14px; }
+.hx-year-pill { border-radius: 10px; padding: 4px 10px; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-weight: 800; font-size: 18px; min-width: 64px; text-align: center; }
+.hx-slot {
+  border: 2px dashed var(--pink); border-radius: 14px; color: var(--pink-text);
+  background: rgba(255, 79, 163, 0.08);
+  animation: hx-pulse 1.4s ease-in-out infinite;
+}
+.hx-gap { border-radius: 10px; min-height: 28px; }
+.hx-gap:hover, .hx-gap:focus-visible { background: rgba(255, 79, 163, 0.12); outline: none; }
+
+/* Record */
+.hx-record {
+  position: relative; border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 31%, rgba(255,255,255,0.05) 31.5% 32%, transparent 32.5% 38%, rgba(255,255,255,0.05) 38.5% 39%, transparent 39.5% 46%, rgba(255,255,255,0.06) 46.5% 47%, transparent 47.5% 100%),
+    radial-gradient(circle at 50% 50%, #0b0810 0 70%, #1a1322 100%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.hx-record::after { /* sheen */
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: conic-gradient(from 30deg, transparent 0 20%, rgba(255,255,255,0.08) 25%, transparent 32% 70%, rgba(255,255,255,0.06) 75%, transparent 82%);
+}
+.hx-record-label {
+  position: absolute; inset: 31%; border-radius: 999px; background: var(--pink);
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  font-family: 'Bricolage Grotesque', Inter, sans-serif; font-weight: 800; overflow: hidden;
+}
+.hx-spinning { animation: hx-spin 2.4s linear infinite; }
+
+/* Reveal */
+.hx-slide-out { animation: hx-slide-out 0.7s cubic-bezier(.2,.8,.2,1) both; }
+.hx-rise { animation: hx-rise 0.6s 0.35s cubic-bezier(.2,.8,.2,1) both; text-shadow: var(--glow-year); }
+.hx-pop { animation: hx-pop 0.5s 0.8s cubic-bezier(.3,1.6,.5,1) both; }
+.hx-fade-in { animation: hx-fade 0.4s 1s ease-out both; }
+
+/* End: fanned cards */
+.hx-fan-card { animation: hx-fan 0.6s cubic-bezier(.2,.8,.2,1) both; }
+.hx-crown { animation: hx-pop 0.5s cubic-bezier(.3,1.6,.5,1) both; }
+.hx-win-name { animation: hx-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
+.hx-win-glow { box-shadow: 0 0 0 2px var(--amber), 0 0 28px rgba(255, 181, 71, 0.6); }
+
+.hx-sheet-backdrop { background: rgba(10, 6, 14, 0.7); animation: hx-fade 0.2s ease-out both; }
+.hx-sheet { background: var(--surface); animation: hx-sheet 0.25s cubic-bezier(.2,.8,.2,1) both; }
+
+.hx-challenge-bar { height: 6px; border-radius: 3px; background: var(--pink); transform-origin: left; }
+
+@keyframes hx-spin { to { transform: rotate(360deg); } }
+@keyframes hx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes hx-glow { from { box-shadow: 0 0 6px rgba(255, 181, 71, 0.5); } to { box-shadow: 0 0 18px rgba(255, 181, 71, 0.95); } }
+@keyframes hx-slide-out { from { transform: translateX(-40%) rotate(-90deg); opacity: 0.3; } to { transform: none; opacity: 1; } }
+@keyframes hx-rise { from { transform: translateY(24px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hx-pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes hx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hx-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hx-fan { from { transform: translateY(30px) rotate(0deg); opacity: 0; } }
+@keyframes hx-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hx *, .hx *::before, .hx *::after { animation: none !important; transition: none !important; }
+}

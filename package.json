@@ -5,6 +5,7 @@
   "type": "module",
   "workspaces": [
     "platform/shared",
+    "platform/ui",
     "platform/server",
     "platform/client",
     "games/*"

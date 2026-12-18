@@ -25,6 +25,8 @@ const { code } = ok(await anna.ask('room:create', { name: 'Anna' }), 'create');
 const noGame = await anna.ask('game:start');
 if (noGame.ok || noGame.code !== 'no_game_selected') fail('start without a game must fail');
 ok(await anna.ask('game:select', { gameId: 'estimate' }), 'select');
+const listed = await fetch(`${URL}/api/rooms`).then(r => r.json());
+if (!listed.some(r => r.code === code && r.host === 'Anna')) fail('room missing from /api/rooms');
 const ben = client('ben');
 ok(await ben.ask('room:join', { code, name: 'Ben' }), 'join ben');
 const opa = client('opa'); // second person on Ben's phone

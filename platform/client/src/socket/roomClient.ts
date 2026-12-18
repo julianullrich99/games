@@ -68,6 +68,9 @@ function save(key: string, value: unknown): void {
 
 export const savedName = (): string => load<string>(NAME_KEY) ?? '';
 export const saveName = (name: string) => save(NAME_KEY, name);
+const AVATAR_KEY = 'games_avatar';
+export const savedAvatar = (): string | null => load<string>(AVATAR_KEY);
+export const saveAvatar = (avatar: string) => save(AVATAR_KEY, avatar);
 export const lastRoom = (): SavedRoom | null => {
   const r = load<SavedRoom>(LAST_ROOM_KEY);
   return r && typeof r.code === 'string' && Array.isArray(r.seats) && r.seats.length > 0 ? r : null;
@@ -89,6 +92,8 @@ class RoomClient {
   private listeners = new Set<() => void>();
   private cueListeners = new Set<(cue: CueMessage, delayMs: number) => void>();
   private clockOffset = 0;
+  /** Room this device's players are in (set once the main seat joined) */
+  private code: string | null = null;
 
   // ── Store ────────────────────────────────────────────────────────────────
 
@@ -118,12 +123,13 @@ class RoomClient {
   async create(name: string): Promise<Res> {
     this.reset();
     const conn = this.connect(newId(), name);
-    const res = await emitAck<{ code: string; sessionId: string }>(conn.socket, 'room:create', { name });
+    const res = await emitAck<{ code: string; sessionId: string }>(conn.socket, 'room:create', { name, avatar: savedAvatar() ?? undefined });
     if (!res.ok) {
       this.reset();
       return res;
     }
     conn.joined = true;
+    this.code = res.code;
     this.persist(res.code);
     this.update({ mode: 'player', exitReason: null });
     return res;
@@ -142,15 +148,19 @@ class RoomClient {
       this.reset();
       return res;
     }
-    this.persist(res.code);
+    this.code = res.code;
     this.update({ mode: 'player', exitReason: null });
-    for (const s of seats.slice(1)) void this.addLocal(s.name, s.id);
+    // Back into the seats of everyone else on this device. Their join is answered before the
+    // room state arrives, so this must not depend on snapshot.room.
+    const others = await Promise.all(seats.slice(1).map(s => this.addLocal(s.name, s.id, false)));
+    others.forEach((r, i) => { if (!r.ok) this.log('room', `could not restore ${seats[i + 1].name}: ${r.code}`); });
+    this.persist(res.code);
     return res;
   }
 
   /** Another person playing on this device */
-  async addLocal(name: string, id = newId()): Promise<Res> {
-    const code = this.snapshot.room?.code;
+  async addLocal(name: string, id = newId(), persist = true): Promise<Res> {
+    const code = this.code;
     if (!code) return { ok: false, code: 'not_in_room' };
     const conn = this.connect(id, name);
     const res = await this.joinSeat(conn, code);
@@ -159,7 +169,7 @@ class RoomClient {
       this.update({});
       return res;
     }
-    this.persist(code);
+    if (persist) this.persist(code);
     this.update({});
     return res;
   }
@@ -170,7 +180,7 @@ class RoomClient {
     if (!conn || conn === this.conns[0]) return;
     conn.socket.emit('room:leave');
     this.drop(conn);
-    this.persist(this.snapshot.room?.code ?? '');
+    this.persist(this.code ?? '');
     this.update({});
   }
 
@@ -180,6 +190,16 @@ class RoomClient {
     this.reset();
     this.update({ mode: 'none', room: null, exitReason: null });
   }
+
+  /** Change a local seat's avatar (the main seat's choice is remembered on this device) */
+  async setAvatar(seatId: string, avatar: string): Promise<Res> {
+    const conn = this.conns.find(c => c.id === seatId);
+    if (!conn) return { ok: false, code: 'not_in_room' };
+    if (conn === this.conns[0]) saveAvatar(avatar);
+    return emitAck(conn.socket, 'room:avatar', { avatar });
+  }
+
+  setTvMusic = (volume: number) => this.main ? emitAck(this.main, 'room:tv-music', { volume }) : notInRoom();
 
   /** Acting as a specific local seat */
   async action(seatId: string, action: unknown): Promise<Res> {
@@ -197,9 +217,41 @@ class RoomClient {
   start = () => this.main ? emitAck0(this.main, 'game:start') : notInRoom();
   endGame = () => this.main?.emit('game:end');
   kick = (playerId: string) => this.main?.emit('room:kick', { playerId });
+  teamCreate = (seatId: string, name: string) => this.withSeat(seatId, s => emitAck(s, 'team:create', { name }));
+  teamJoin = (seatId: string, teamId: string) => this.withSeat(seatId, s => emitAck(s, 'team:join', { teamId }));
+  teamLeave = (seatId: string) => this.withSeat(seatId, s => emitAck0(s, 'team:leave'));
+
+  private withSeat(seatId: string, fn: (socket: GameSocket) => Promise<Res>): Promise<Res> {
+    const conn = this.conns.find(c => c.id === seatId);
+    return conn ? fn(conn.socket) : notInRoom();
+  }
+
+  // ── Diagnostics to the server log ────────────────────────────────────────
+  // Playback problems happen on the phones and the TV; sending them to the server puts them
+  // next to the server's own log. Kept (up to 20) until we are back in the room.
+
+  private pendingLogs: Array<{ area: string; message: string }> = [];
+  private lostAt: { time: number; reason: string } | null = null;
+
+  log = (area: string, message: string): void => {
+    const entry = { area: area.slice(0, 20), message: message.slice(0, 400) };
+    const socket = this.main ?? this.tvSocket;
+    if (socket?.connected && this.snapshot.room) socket.emit('debug:log', entry);
+    else if (this.pendingLogs.length < 20) this.pendingLogs.push(entry);
+  };
+
+  private flushLogs(socket: GameSocket): void {
+    if (this.lostAt) {
+      const { time, reason } = this.lostAt;
+      this.lostAt = null;
+      this.log('socket', `back after ${Math.round((Date.now() - time) / 1000)}s offline (${reason})`);
+    }
+    while (this.pendingLogs.length > 0 && socket.connected) socket.emit('debug:log', this.pendingLogs.shift()!);
+  }
+
   setAdmin = (playerId: string, admin: boolean) => this.main ? emitAck(this.main, 'room:admin', { playerId, admin }) : notInRoom();
   settingsRequest = (request: unknown) =>
-    this.main ? emitAck<{ data: unknown }>(this.main, 'game:settings-request', { request }) : notInRoom() as Promise<Res<{ data: unknown }>>;
+    (this.main ?? this.tvSocket) ? emitAck<{ data: unknown }>((this.main ?? this.tvSocket)!, 'game:settings-request', { request }) : notInRoom() as Promise<Res<{ data: unknown }>>;
 
   // ── TV mode ──────────────────────────────────────────────────────────────
 
@@ -228,7 +280,7 @@ class RoomClient {
     this.conns.push(conn);
     this.listen(socket, conn);
     socket.on('connect', () => {
-      if (conn.joined && this.snapshot.room) void this.joinSeat(conn, this.snapshot.room.code);
+      if (conn.joined && this.code) void this.joinSeat(conn, this.code);
       this.update({});
     });
     socket.connect();
@@ -236,7 +288,7 @@ class RoomClient {
   }
 
   private async joinSeat(conn: SeatConn, code: string): Promise<Res<{ code: string; sessionId: string }>> {
-    const res = await emitAck<{ code: string; sessionId: string }>(conn.socket, 'room:join', { code, name: conn.name });
+    const res = await emitAck<{ code: string; sessionId: string }>(conn.socket, 'room:join', { code, name: conn.name, avatar: conn === this.conns[0] ? savedAvatar() ?? undefined : undefined });
     if (res.ok) {
       conn.joined = true;
       if (res.sessionId !== conn.id) {
@@ -252,11 +304,15 @@ class RoomClient {
 
   private listen(socket: GameSocket, conn: SeatConn | null): void {
     const isMain = () => conn === null || conn === this.conns[0];
-    socket.on('disconnect', () => this.update({}));
+    socket.on('disconnect', reason => {
+      if (isMain()) this.lostAt = { time: Date.now(), reason };
+      this.update({});
+    });
     socket.on('room:state', room => {
       if (!isMain()) return;
       if (room.status === 'lobby') this.views.clear();
       this.update({ room });
+      this.flushLogs(socket);
     });
     socket.on('game:view', msg => {
       this.clockOffset = msg.serverNow - Date.now();
@@ -273,7 +329,7 @@ class RoomClient {
         this.exit('kicked');
       } else {
         this.drop(conn);
-        this.persist(this.snapshot.room?.code ?? '');
+        this.persist(this.code ?? '');
         this.update({});
       }
     });
@@ -294,6 +350,7 @@ class RoomClient {
   }
 
   private reset(): void {
+    this.code = null;
     for (const c of [...this.conns]) this.drop(c);
     this.tvSocket?.removeAllListeners();
     this.tvSocket?.disconnect();
@@ -326,7 +383,7 @@ function emitAck<T = object>(socket: GameSocket, event: keyof ClientToServerEven
   });
 }
 
-function emitAck0(socket: GameSocket, event: 'game:start'): Promise<Res> {
+function emitAck0(socket: GameSocket, event: 'game:start' | 'team:leave'): Promise<Res> {
   return new Promise(resolve => {
     const timer = setTimeout(() => resolve({ ok: false, code: 'internal_error' }), ACK_TIMEOUT_MS);
     socket.emit(event, res => {

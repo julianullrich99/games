@@ -4,7 +4,7 @@ import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { Server, type Socket } from 'socket.io';
-import type { Ack, ClientToServerEvents, PlayerId, ServerToClientEvents } from '@games/shared';
+import type { Ack, ClientToServerEvents, GameHttpResponse, GameServerApi, PlayerId, ServerToClientEvents } from '@games/shared';
 import { games, gameListings } from './games';
 import { takeHandoff, writeHandoff } from './handoff';
 import { RoomManager, type Result } from './rooms';
@@ -141,13 +141,13 @@ io.use((socket, next) => {
 
 io.on('connection', (socket: GameServerSocket) => {
   socket.on('room:create', (req, ack) => {
-    const res = rooms.create(socket.data.sessionId, req?.name);
+    const res = rooms.create(socket.data.sessionId, req?.name, req?.avatar);
     if (res.ok) attach(socket, res.code, res.sessionId, rooms.get(res.code)!.players[0].name);
     reply(ack, res);
   });
 
   socket.on('room:join', (req, ack) => {
-    const res = rooms.join(socket.data.sessionId, req?.code, req?.name);
+    const res = rooms.join(socket.data.sessionId, req?.code, req?.name, req?.avatar);
     if (res.ok) {
       socket.data.sessionId = res.sessionId; // took over a namesake's seat
       const player = rooms.get(res.code)!.players.find(p => p.id === res.sessionId)!;
@@ -175,14 +175,40 @@ io.on('connection', (socket: GameServerSocket) => {
     if (s && typeof req?.playerId === 'string') rooms.kick(s.code, s.player, req.playerId);
   });
 
+  socket.on('team:create', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.createTeam(s.code, s.player, req?.name) : notInRoom);
+  });
+
+  socket.on('team:join', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.joinTeam(s.code, s.player, req?.teamId) : notInRoom);
+  });
+
+  socket.on('team:leave', ack => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.leaveTeam(s.code, s.player) : notInRoom);
+  });
+
   socket.on('room:admin', (req, ack) => {
     const s = seated(socket);
     reply(ack, s ? rooms.setAdmin(s.code, s.player, String(req?.playerId ?? ''), req?.admin === true) : notInRoom);
   });
 
-  socket.on('game:settings-request', async (req, ack) => {
+  socket.on('room:avatar', (req, ack) => {
     const s = seated(socket);
-    reply(ack, s ? await rooms.settingsRequest(s.code, s.player, req?.request) : notInRoom);
+    reply(ack, s ? rooms.setAvatar(s.code, s.player, req?.avatar) : notInRoom);
+  });
+
+  socket.on('room:tv-music', (req, ack) => {
+    const s = seated(socket);
+    reply(ack, s ? rooms.setTvMusic(s.code, s.player, req?.volume) : notInRoom);
+  });
+
+  socket.on('game:settings-request', async (req, ack) => {
+    // Players, and TV screens (e.g. Hitster's in-browser Spotify player asks for a token)
+    const { code, seat } = socket.data;
+    reply(ack, code && seat ? await rooms.settingsRequest(code, seat, req?.request) : notInRoom);
   });
 
   socket.on('game:select', (req, ack) => {
@@ -229,8 +255,55 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.all().length });
 });
 
+app.get('/api/rooms', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(rooms.summaries());
+});
+
+// Games' own HTTP routes (e.g. an OAuth callback) under /api/games/<id>/...
+for (const plugin of games.values()) {
+  const router = express.Router();
+  router.use(express.json({ limit: '100kb' }));
+  const api: GameServerApi = {
+    route: (method, path, handler) => {
+      router[method](path, (req, res) => {
+        const wrapped: GameHttpResponse = {
+          status: code => { res.status(code); return wrapped; },
+          json: data => { res.json(data); },
+          html: markup => { res.type('html').send(markup); },
+          redirect: url => { res.redirect(url); },
+        };
+        Promise.resolve(handler({
+          params: req.params,
+          query: req.query as Record<string, string | undefined>,
+          body: req.body,
+          origin: `${(req.get('x-forwarded-proto') ?? req.protocol).split(',')[0].trim()}://${req.get('host')}`,
+        }, wrapped))
+          .catch(err => {
+            console.error(`[${plugin.id}] route ${method.toUpperCase()} ${path} failed`, err);
+            if (!res.headersSent) res.status(500).json({ error: 'internal_error' });
+          });
+      });
+    },
+    dispatch: (code, action) => rooms.systemDispatch(code, plugin.id, action),
+    updateConfig: (code, update) => rooms.updateConfig(code, plugin.id, update),
+    room: code => {
+      const room = rooms.get(code);
+      return room?.gameId === plugin.id ? rooms.info(room.code, roomSockets(room.code).filter(s => s.data.seat === 'tv').length) : null;
+    },
+    log,
+  };
+  plugin.server?.init?.(api);
+  app.use(`/api/games/${plugin.id}`, router);
+}
+
 app.get('/api/games', (_req, res) => {
   res.json(gameListings);
+});
+
+// Unknown API paths are errors, not the client app
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'not_found' });
 });
 
 if (existsSync(CLIENT_DIST)) {
@@ -246,8 +319,12 @@ if (existsSync(CLIENT_DIST)) {
 if (HANDOFF_FILE) {
   const restored = takeHandoff(HANDOFF_FILE);
   if (restored) {
-    rooms.restore(restored);
-    console.log(`[handoff] resumed ${restored.length} room(s)`);
+    for (const plugin of games.values()) {
+      if (restored.runtime[plugin.id] === undefined || !plugin.server?.restoreRuntime) continue;
+      try { plugin.server.restoreRuntime(restored.runtime[plugin.id]); } catch (err) { console.error(`[handoff] ${plugin.id} runtime`, err); }
+    }
+    rooms.restore(restored.rooms);
+    console.log(`[handoff] resumed ${restored.rooms.length} room(s)`);
   }
 }
 
@@ -263,7 +340,16 @@ function shutdown(signal: string): void {
   if (HANDOFF_FILE) {
     try {
       const snapshot = rooms.snapshot();
-      writeHandoff(HANDOFF_FILE, snapshot);
+      const runtime: Record<string, unknown> = {};
+      for (const plugin of games.values()) {
+        try {
+          const data = plugin.server?.saveRuntime?.();
+          if (data !== undefined) runtime[plugin.id] = data;
+        } catch (err) {
+          console.error(`[handoff] ${plugin.id} runtime`, err);
+        }
+      }
+      writeHandoff(HANDOFF_FILE, snapshot, runtime);
       console.log(`[handoff] ${signal}: saved ${snapshot.length} room(s)`);
     } catch (err) {
       console.error('[handoff] could not save', err);

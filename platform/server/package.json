@@ -11,7 +11,8 @@
     "@games/shared": "*",
     "@games/estimate": "*",
     "express": "^4.21.2",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "@games/hitster": "*"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

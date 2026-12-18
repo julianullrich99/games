@@ -163,6 +163,7 @@ export default defineGame<EstimateState, EstimateAction, EstimateConfig, Estimat
       rounds: state.questions.length,
       phase: state.phase,
       deadline: state.deadline,
+      answerMs: state.config.answerSeconds * 1000,
       question: { text: question.text, unit: question.unit },
       answer: revealed ? question.answer : null,
       answered: Object.keys(state.guesses),

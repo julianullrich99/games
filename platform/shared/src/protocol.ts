@@ -6,6 +6,7 @@ export type RoomStatus = 'lobby' | 'playing' | 'ended';
 export interface PlayerInfo {
   id: PlayerId;
   name: string;
+  avatar: string;
   online: boolean;
   /** Joined while a game was running: watches until the next one */
   spectator: boolean;
@@ -21,7 +22,21 @@ export interface RoomInfo {
   gameId: string | null;
   config: unknown;
   players: PlayerInfo[];
+  /** Teams built in the lobby (only offered when the game supports teams) */
+  teams: Array<{ id: string; name: string; playerIds: PlayerId[] }>;
   observers: number;
+  /** Background music volume of the room's TV screens (0–1), set by an admin */
+  tvMusic: number;
+}
+
+/** One line in the list of open rooms on the start page */
+export interface RoomSummary {
+  code: string;
+  gameId: string | null;
+  status: RoomStatus;
+  host: string;
+  players: number;
+  online: number;
 }
 
 export interface GameViewMessage {
@@ -53,11 +68,18 @@ export interface SocketAuth {
 }
 
 export interface ClientToServerEvents {
-  'room:create': (req: { name: string }, ack: Ack<{ code: string; sessionId: string }>) => void;
-  'room:join': (req: { code: string; name: string }, ack: Ack<{ code: string; sessionId: string }>) => void;
+  'room:create': (req: { name: string; avatar?: string }, ack: Ack<{ code: string; sessionId: string }>) => void;
+  'room:join': (req: { code: string; name: string; avatar?: string }, ack: Ack<{ code: string; sessionId: string }>) => void;
   'room:observe': (req: { code: string }, ack: Ack) => void;
   'room:leave': () => void;
   'room:kick': (req: { playerId: PlayerId }) => void;
+  'team:create': (req: { name: string }, ack: Ack) => void;
+  'team:join': (req: { teamId: string }, ack: Ack) => void;
+  'team:leave': (ack: Ack) => void;
+  /** Change your own avatar */
+  'room:avatar': (req: { avatar: string }, ack: Ack) => void;
+  /** Admin: background music volume on the TV screens */
+  'room:tv-music': (req: { volume: number }, ack: Ack) => void;
   'room:admin': (req: { playerId: PlayerId; admin: boolean }, ack: Ack) => void;
   'game:settings-request': (req: { request: unknown }, ack: Ack<{ data: unknown }>) => void;
   'game:select': (req: { gameId: string }, ack: Ack) => void;
@@ -84,4 +106,5 @@ export interface GameListing {
   minPlayers: number;
   maxPlayers: number;
   tv: boolean;
+  teams: boolean;
 }

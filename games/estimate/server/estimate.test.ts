@@ -7,6 +7,7 @@ function ctx(now = 0) {
   const scheduled: string[] = [];
   const cancelled: string[] = [];
   const c: GameContext<EstimateAction> = {
+    room: 'TEST',
     now,
     random: () => 0.5,
     schedule: id => scheduled.push(id),
@@ -19,8 +20,8 @@ function ctx(now = 0) {
 }
 
 async function newGame(rounds = 3): Promise<EstimateState> {
-  const players = [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Cem' }];
-  const state = await game.setup(players, { rounds, answerSeconds: 30 }, { now: 0, random: () => 0.5, log: () => {} });
+  const players = [{ id: 'a', name: 'Anna', teamId: null }, { id: 'b', name: 'Ben', teamId: null }, { id: 'c', name: 'Cem', teamId: null }];
+  const state = await game.setup(players, { rounds, answerSeconds: 30 }, { room: 'TEST', teams: null, now: 0, random: () => 0.5, log: () => {} });
   return game.start!(state, ctx().c);
 }
 

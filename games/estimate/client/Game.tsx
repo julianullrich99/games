@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Countdown } from '@games/ui';
 import { Answered, Results, Scores, fmt, parseNumber, useSecondsLeft, type Props } from './parts';
 
 export default function Game({ view, me, send, t, lang, serverTime, onCue }: Props) {
@@ -36,9 +37,7 @@ export default function Game({ view, me, send, t, lang, serverTime, onCue }: Pro
       <div className="flex items-center justify-between text-sm text-white/60">
         <span>{t('question_of', { n: view.round + 1, total: view.rounds })}</span>
         {view.phase === 'question' && (
-          <span className={`rounded-full px-3 py-1 font-mono font-bold ${left <= 5 ? 'bg-coral text-night-950' : 'bg-night-700 text-white'}`}>
-            {t('seconds_left', { s: left })}
-          </span>
+          <Countdown deadline={view.deadline} totalMs={view.answerMs} serverTime={serverTime} />
         )}
       </div>
 

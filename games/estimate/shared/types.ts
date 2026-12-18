@@ -58,6 +58,8 @@ export interface EstimateView {
   rounds: number;
   phase: EstimateState['phase'];
   deadline: number;
+  /** Full answering time, for the countdown bar */
+  answerMs: number;
   question: { text: LocalText; unit: LocalText };
   /** Only after the reveal */
   answer: number | null;

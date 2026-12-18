@@ -1,34 +1,15 @@
 import { useEffect } from 'react';
+import { Countdown, Splash } from '@games/ui';
 import { Answered, Results, Scores, fmt, useSecondsLeft, type Props } from './parts';
 
-/** Short chime on the TV when the answer is revealed */
-function chime(delayMs: number) {
-  try {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AC();
-    const start = ctx.currentTime + delayMs / 1000;
-    [523.25, 659.25, 783.99].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, start + i * 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.25, start + i * 0.12 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + i * 0.12 + 0.5);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(start + i * 0.12);
-      osc.stop(start + i * 0.12 + 0.6);
-    });
-    setTimeout(() => void ctx.close(), delayMs + 1500);
-  } catch { /* no audio */ }
-}
-
-export default function Tv({ view, t, lang, serverTime, onCue }: Props) {
+export default function Tv({ view, t, lang, serverTime, onCue, audio }: Props) {
   const left = useSecondsLeft(view.deadline, serverTime);
   const unit = view.question.unit[lang];
 
   useEffect(() => onCue((cue, delay) => {
-    if (cue.kind === 'reveal') chime(delay);
-  }), [onCue]);
+    if (cue.kind === 'reveal') audio.effect('chime', delay);
+    if (cue.kind === 'done') audio.effect('fanfare', delay);
+  }), [onCue, audio]);
 
   if (view.phase === 'done') {
     return <Scores view={view} t={t} big />;
@@ -38,10 +19,11 @@ export default function Tv({ view, t, lang, serverTime, onCue }: Props) {
     <div className="flex flex-1 flex-col gap-8">
       <div className="flex items-center justify-between text-2xl text-white/60">
         <span>{t('question_of', { n: view.round + 1, total: view.rounds })}</span>
-        <span className={`rounded-full px-6 py-2 font-mono text-4xl font-black ${view.phase === 'question' && left <= 5 ? 'bg-coral text-night-950' : 'bg-night-700 text-white'}`}>
-          {view.phase === 'question' ? t('seconds_left', { s: left }) : t('next_in', { s: left })}
-        </span>
+        {view.phase === 'question'
+          ? <Countdown deadline={view.deadline} totalMs={view.answerMs} serverTime={serverTime} big />
+          : <span className="rounded-full bg-night-700 px-6 py-2 text-3xl">{t('next_in', { s: left })}</span>}
       </div>
+      {view.phase === 'question' && <Splash id={view.round} text={t('question_of', { n: view.round + 1, total: view.rounds })} />}
       <h2 className="text-6xl font-black leading-tight">{view.question.text[lang]}</h2>
 
       {view.phase === 'question' ? (

@@ -18,6 +18,14 @@ export interface GameUiProps<V = unknown, A = unknown> {
   lang: Lang;
   /** Current server time (Unix ms), for deadlines in the view */
   serverTime: () => number;
+  /** This device's sound (shared, gesture-unlocked, respects the device mute) */
+  audio: GameAudio;
+  /** Goes to the server log as `[ROOM] client <name> <area>: message` (playback problems etc.) */
+  log: (area: string, message: string) => void;
+  /** Ask the game's server part (GamePlugin.settingsRequest), also during the game and from the TV */
+  request: <R = unknown>(request: unknown) => Promise<{ ok: true; data: R } | { ok: false; error: string }>;
+  /** Seat is an admin of the room */
+  admin: boolean;
   /** Subscribe to synced cues; returns unsubscribe. `delayMs` is when to fire, already clock-corrected. */
   onCue: (handler: (cue: CueMessage, delayMs: number) => void) => () => void;
 }
@@ -26,6 +34,17 @@ export interface GameUiProps<V = unknown, A = unknown> {
  * The game's settings screen. It gets the whole screen below the platform's header (title +
  * "Done"), so it can have its own tabs, steps, search, previews, etc.
  */
+export type SoundEffect = 'chime' | 'success' | 'fail' | 'tick' | 'fanfare';
+
+export interface GameAudio {
+  /** Play a URL `delayMs` from now (pass a cue's delay to stay in sync across devices) */
+  play(url: string, opts?: { delayMs?: number; offsetS?: number }): void;
+  stop(): void;
+  /** Short built-in sound */
+  effect(kind: SoundEffect, delayMs?: number): void;
+  muted(): boolean;
+}
+
 export interface GameSettingsProps<C = unknown> {
   config: C;
   /** Admins only (others get readOnly). Resolves with null when saved, or the translated error. */
@@ -56,6 +75,8 @@ export interface ClientGame<V = unknown, A = unknown, C = unknown> {
   Tv?: Component<GameUiProps<V, A>>;
   Settings?: Component<GameSettingsProps<C>>;
   SettingsSummary?: Component<GameSettingsSummaryProps<C>>;
+  /** The game shows its own end screen; the platform then leaves out its ranking */
+  ownResult?: boolean;
 }
 
 /** Erases the type parameters for the registry. */

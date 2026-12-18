@@ -17,3 +17,21 @@ body {
   .input { @apply w-full rounded-xl border border-night-600 bg-night-900 px-4 py-3 text-lg text-white placeholder-white/30 outline-none focus:border-accent; }
   .label { @apply mb-1 block text-sm font-medium text-white/60; }
 }
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  opacity: 0;
+  animation-name: confetti-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); }
+  100% { opacity: 0.9; transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece, .animate-splash { animation: none !important; display: none; }
+}

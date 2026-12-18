@@ -5,7 +5,15 @@ import { LanguageSwitcher, useI18n } from '../i18n';
 import { roomClient, type Seat } from '../socket/roomClient';
 import { useRoom } from '../socket/useRoom';
 import { Qr, joinUrl, tvUrl } from './Qr';
+import { Avatar } from '@games/ui';
 import { Ranking } from './Ranking';
+import { Teams } from './Teams';
+import { useGameListings } from '../useApi';
+import { MuteToggle } from './MuteToggle';
+import { AvatarPicker } from './AvatarPicker';
+import { MusicToggle } from './MusicToggle';
+import { setMusicAuto } from '../music';
+import { gameAudio } from '../services';
 
 type Check = (res: { ok: boolean; code?: string; params?: Record<string, string | number> }) => boolean;
 
@@ -15,6 +23,8 @@ export function RoomScreen() {
   const { t, gameT } = useI18n();
   const me = snap.seats[0];
   const isAdmin = !!me && room.admins.includes(me.id);
+  // Phones play the music only while no TV watches the room
+  useEffect(() => setMusicAuto(room.observers === 0), [room.observers]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const leave = () => {
@@ -36,6 +46,8 @@ export function RoomScreen() {
         {isAdmin && room.status !== 'lobby' && (
           <button className="btn-ghost btn-small" onClick={toLobby}>{t('back_to_lobby')}</button>
         )}
+        <MusicToggle room={room} isAdmin={isAdmin} />
+        <MuteToggle />
         <LanguageSwitcher />
         <button className="btn-ghost btn-small" onClick={leave}>{t('leave')}</button>
       </header>
@@ -73,9 +85,11 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
   const { t, gameT, lang } = useI18n();
   const [error, check] = useCheck();
   const [localName, setLocalName] = useState('');
+  const [starting, setStarting] = useState(false);
   const [copied, setCopied] = useState(false);
   const game = room.gameId ? clientGame(room.gameId) : undefined;
   const gt = room.gameId ? gameT(room.gameId) : null;
+  const listing = useGameListings().find(g => g.id === room.gameId);
 
   const addLocal = async (e: FormEvent) => {
     e.preventDefault();
@@ -173,9 +187,20 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
         )}
       </section>
 
+      {listing?.teams && <Teams room={room} seats={seats} check={check} />}
+
       {isAdmin ? (
-        <button className="btn-primary py-4 text-lg" disabled={!room.gameId} onClick={() => void roomClient.start().then(check)}>
-          ▶ {room.gameId ? t('start') : t('choose_game_first')}
+        <button
+          className="btn-primary py-4 text-lg"
+          disabled={!room.gameId || starting}
+          onClick={() => {
+            setStarting(true);
+            void roomClient.start().then(res => { setStarting(false); check(res); });
+          }}
+        >
+          {starting
+            ? <><span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-night-950/30 border-t-night-950" aria-hidden="true" /> {t('starting')}</>
+            : <>▶ {room.gameId ? t('start') : t('choose_game_first')}</>}
         </button>
       ) : room.gameId ? (
         <p className="text-center text-white/60">{t('waiting_for_admin')}</p>
@@ -199,19 +224,27 @@ function PlayerRow({ player: p, room, seats, isAdmin, check }: {
     <li className="rounded-xl bg-night-700">
       <button
         className="flex w-full items-center gap-2 px-3 py-2 text-left"
-        disabled={!canManage && !canRemoveLocal}
+        disabled={!canManage && !local}
         onClick={() => setOpen(o => !o)}
       >
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.online ? 'bg-mint' : 'bg-white/20'}`} />
+        <span className="relative">
+          <Avatar name={p.name} avatar={p.avatar} size={30} dim={!p.online} />
+          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-night-700 ${p.online ? 'bg-mint' : 'bg-white/30'}`} />
+        </span>
         <span className={`flex-1 font-medium ${p.online ? '' : 'text-white/40'}`}>
           {p.name}
           {admin && <span title={t('admin')}> 👑</span>}
           {local && <span className="ml-2 text-xs text-white/40">{t('on_this_device')}</span>}
           {!p.online && <span className="ml-2 text-xs text-white/40">{t('offline')}</span>}
         </span>
-        {(canManage || canRemoveLocal) && <span className="text-white/40">{open ? '▴' : '▾'}</span>}
+        {(canManage || local) && <span className="text-white/40">{open ? '▴' : '▾'}</span>}
       </button>
-      {open && (
+      {open && local && (
+        <div className="px-3 pb-3">
+          <AvatarPicker label={t('pick_avatar')} value={p.avatar} onPick={a => void roomClient.setAvatar(p.id, a).then(check)} />
+        </div>
+      )}
+      {open && (canManage || canRemoveLocal) && (
         <div className="flex flex-wrap gap-2 px-3 pb-3">
           {canManage && (
             <button
@@ -283,6 +316,34 @@ function SettingsScreen({ room, isAdmin, onClose }: { room: RoomInfo; isAdmin: b
   );
 }
 
+/** Mid-game: someone whose phone died (or who lost their seat on a reload) continues on this device */
+function TakeOverSeats({ room, seats }: { room: RoomInfo; seats: Seat[] }) {
+  const { t, tError } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const offline = room.players.filter(p => !p.online && !p.spectator && !seats.some(s => s.id === p.id));
+  if (offline.length === 0 || room.status !== 'playing') return null;
+  return (
+    <div className="mt-2 text-sm">
+      <button className="text-white/50 underline" onClick={() => setOpen(o => !o)}>{t('take_over_title')}</button>
+      {open && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {offline.map(p => (
+            <button
+              key={p.id}
+              className="btn-ghost btn-small"
+              onClick={() => void roomClient.addLocal(p.name).then(r => setError(r.ok ? null : tError(r.code, r.params)))}
+            >
+              <Avatar name={p.name} avatar={p.avatar} size={20} /> {t('take_over', { name: p.name })}
+            </button>
+          ))}
+          {error && <p className="w-full text-coral">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Game ─────────────────────────────────────────────────────────────────────
 
 function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; isAdmin: boolean }) {
@@ -322,6 +383,14 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
     lang,
     serverTime: roomClient.serverTime,
     onCue: roomClient.onCue,
+    audio: gameAudio,
+    log: roomClient.log,
+    admin: room.admins.includes(seat.id),
+    request: async req => {
+      const res = await roomClient.settingsRequest(req);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return res.ok ? { ok: true, data: res.data as any } : { ok: false, error: tError(res.code, res.params) };
+    },
     send: async action => {
       const res = await roomClient.action(seat.id, action);
       return res.ok ? null : tError(res.code, res.params);
@@ -356,7 +425,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
         </button>
       ) : (
         <>
-          {msg?.result && <Ranking result={msg.result} players={room.players} />}
+          {msg?.result && !game.ownResult && <Ranking result={msg.result} players={room.players} />}
           {props && (
             <Suspense fallback={<div className="text-white/50">…</div>}>
               <game.Game {...props} />
@@ -365,6 +434,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
           {room.status === 'ended' && isAdmin && (
             <button className="btn-primary py-4 text-lg" onClick={() => roomClient.endGame()}>↻ {t('play_again')}</button>
           )}
+          <TakeOverSeats room={room} seats={seats} />
         </>
       )}
     </div>

@@ -22,6 +22,7 @@ platform/
   server/      Express + Socket.io, rooms, identity, timers, handoff, logging
   client/      Shell: entry page, lobby, game picker, TV mode, i18n, socket
   shared/      Platform types (Room, Player, events) and the GamePlugin contract
+  ui/          UI kit for platform and games: Avatar, Countdown, Splash, Confetti
 games/
   estimate/    placeholder game (estimation quiz), the reference plugin
     server/    rules (GamePlugin) + server-only data
@@ -41,12 +42,15 @@ These are taken from hitster-online, where they currently live mixed in with Hit
 - **Identity**: a sessionId plus a unique name. Joining with an offline player's name takes over that seat, and the entry page offers a quick rejoin.
 - **Presence**: connected/offline status. A game is told when a player goes offline, comes back or leaves (`onPlayerChange`) and decides what that means, for example Hitster skipping that player's turn after 15s.
 - **Kick, leave and spectators**: someone who joins mid-game watches until the next game.
+- **Open rooms** on the start page (`GET /api/rooms`, rooms where someone is online): tap one to join.
+- **Teams**: built in the lobby when the chosen game has `meta.teams`. Everyone picks or opens a team for themselves and for the people on their device. `setup` gets `teamId` per seat and `ctx.teams`. Once teams exist, everyone has to be in one.
 - **Hot-seat / shared phone**: one socket per local player. The screen follows whoever's turn it is.
 - **TV observer**: `/?tv=CODE`, with no seat. It gets the `'tv'` view and the join QR code.
 - **Timers**: games ask for them through the context and the platform runs them. That way timers survive the handoff.
 - **Synced cues**: `playAt` / `serverNow` scheduling for audio or other cues that every device has to hit at the same moment.
 - **Restart handoff**: on SIGTERM, room state and pending timers are written to `HANDOFF_FILE` and picked up again on start.
-- **i18n** (DE by default, plus EN), header, language switcher, and the `[ROOM] area: message` logging plus `debug:log` from browsers.
+- **Audio**: one shared `<audio>` element and AudioContext per device, unlocked on the first tap (iOS), plus a per-device mute (🔊 in the header and on the TV). Games get `audio.play(url, { delayMs })` (pass a cue's delay to stay in sync) and `audio.effect('chime' | 'success' | 'fail' | 'tick' | 'fanfare')`.
+- **i18n** (DE by default, plus EN), header, language switcher, and the `[ROOM] area: message` logging. Games get `log(area, message)`, which goes from the browser into the server log (buffered while offline).
 
 ## GamePlugin contract
 
@@ -54,7 +58,7 @@ The source of truth is `platform/shared/src/plugin.ts` (server side) and `platfo
 
 A game package `games/<id>` (npm workspace `@games/<id>`) has:
 
-- `server/index.ts`: `export default defineGame({...})` with `id`, `meta`, `defaultConfig`, `validateConfig`, `setup` (may be async), optional `settingsRequest` (server-side questions from the settings screen, e.g. playlist search), optional `start` (the first timers), `onAction`, optional `onPlayerChange` (`online` / `offline` / `left`), `viewFor`, optional `needsAction`, and `result`.
+- `server/index.ts`: `export default defineGame({...})` with `id`, `meta`, `defaultConfig`, `validateConfig`, `setup` (may be async), optional `settingsRequest` (server-side questions from the settings screen, e.g. playlist search), optional `start` (the first timers), optional `server` hooks (`init(api)` for HTTP routes under `/api/games/<id>/`, `api.dispatch` / `api.updateConfig` from outside an action, e.g. an OAuth callback; `saveRuntime` / `restoreRuntime` for data outside game state, such as per-room logins, which goes into the handoff; `roomDeleted`), `onAction`, optional `onPlayerChange` (`online` / `offline` / `left`), `viewFor`, optional `needsAction`, and `result`.
 - `client/index.tsx`: `{ id, messages: { de, en }, Game, Tv?, Settings?, SettingsSummary? }`, with lazy components. `Settings` gets its own screen (the platform only adds the title bar with Back/Done) and can be as complex as the game needs: tabs, search, previews, using `request()` → `settingsRequest`. `SettingsSummary` is one line on the lobby card. `messages` must have `icon`, `name` and `tagline`. Components get `t`, which looks in the game's keys first.
 - `shared/`: state, action, view and config types.
 
@@ -84,8 +88,9 @@ Games don't define their own Socket.io events. Each game's action union is its p
 hitster-online keeps running at hitster.julianullrich.de until the platform version is as good.
 
 1. **Scaffold** ✅ (2026-12-18): workspaces, platform server and client, and the estimate game. Runs at games.julianullrich.de.
-2. **Pull the platform out of hitster-online**: move room/identity/presence/hot-seat/TV/handoff/i18n code from `server/src/index.ts`, `rooms/`, `GameRoom.tsx`, `EntryPage.tsx` and `ObserverScreen.tsx` into `platform/`. The tests come along too (`store.test.ts`, `handoff.test.ts`).
-3. **Port Hitster as a plugin**: `engine.ts` (already pure) and its tests move over almost unchanged. Orchestration in `index.ts` (turn start, challenge window, flip delay, Spotify playback with fallback) becomes `onAction` + `ctx.schedule` + `ctx.run`. Spotify (`spotify/`) stays inside `games/hitster/server`, because only Hitster uses it.
+2. **Platform parity with hitster-online** ✅ (2026-12-18): the platform was written fresh in step 1, so this step added what Hitster had at platform level and the platform still lacked: open rooms list, teams, audio unlock + device mute, browser logging, a UI kit (avatars, countdown, splash, confetti), and server hooks for game HTTP routes and runtime handoff. Left in Hitster on purpose (it goes into the Hitster plugin in step 3): bots, timeline/turn UI, Spotify (incl. the TV's Web Playback SDK).
+3. ✅ **Hitster as a plugin** (2026-12-18): `games/hitster` (Apache-2.0, see its `NOTICE`). The rules are rewritten on plain JSON state (`server/engine.ts`, turn flow via `ctx.schedule`, preview URL and MusicBrainz year via `ctx.run`). Spotify deck building, embed previews, original years and naming were taken over with their tests. The UI follows design A "Vinyl-Nacht" (record with timer ring, vertical timeline with ▲/▼ placeholder, reveal stage, end screen with fanned cards); the game shows its own end screen (`ownResult`). Open: full songs via Spotify Connect + TV Web Playback SDK (connect login routes via `server.init`, tokens via `saveRuntime`), streak and end statistics (not decided yet).
+   Platform: generated background music (`platform/client/src/music.ts`) that steps back while a game plays audio; auto = TV, phones only without TV.
 4. **Switch over**: a new compose stack in `~/docker/`, behind the same Traefik `gate`/`fail2ban` middlewares. `hitster.julianullrich.de` either points at the new container or redirects to it.
 5. **Next games.**
 

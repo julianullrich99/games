@@ -1,0 +1,10 @@
+The Hitster game in this directory is based on hitster-online
+(https://github.com/dionmeijer/hitster-online and the fork
+https://github.com/julianullrich99/hitster-online), licensed under the
+Apache License, Version 2.0 (see LICENSE in this directory).
+
+Files taken over with changes: server/spotify/*, server/naming.ts,
+client/playlistSuggestions.ts; the rules in server/engine.ts follow
+hitster-online's game engine. Modified for the games platform.
+
+"Hitster" is a trademark of its owner; this project is not affiliated with it.

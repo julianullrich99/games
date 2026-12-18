@@ -1,0 +1,20 @@
+{
+  "name": "@games/hitster",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    "./server": "./server/index.ts",
+    "./client": "./client/index.tsx"
+  },
+  "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.2",
+    "@fontsource/inter": "^5.3.2",
+    "@games/shared": "*",
+    "@games/ui": "*"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}

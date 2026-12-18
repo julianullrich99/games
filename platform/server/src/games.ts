@@ -1,8 +1,9 @@
 import type { AnyGamePlugin, GameListing } from '@games/shared';
 import estimate from '@games/estimate/server';
+import hitster from '@games/hitster/server';
 
 /** Every game on this server. Adding a game = one import + one entry. */
-const ALL: AnyGamePlugin[] = [estimate];
+const ALL: AnyGamePlugin[] = [estimate, hitster];
 
 export const games = new Map(ALL.map(g => [g.id, g]));
 
@@ -11,4 +12,5 @@ export const gameListings: GameListing[] = ALL.map(g => ({
   minPlayers: g.meta.minPlayers,
   maxPlayers: g.meta.maxPlayers,
   tv: g.meta.tv,
+  teams: g.meta.teams ?? false,
 }));

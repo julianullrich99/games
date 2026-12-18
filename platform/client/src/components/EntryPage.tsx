@@ -1,12 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { setMusicAuto } from '../music';
+import { MusicToggle } from './MusicToggle';
 import { LanguageSwitcher, useI18n } from '../i18n';
-import { lastRoom, roomClient, saveName, savedName } from '../socket/roomClient';
+import { lastRoom, roomClient, saveAvatar, saveName, savedAvatar, savedName } from '../socket/roomClient';
+import { Avatar } from '@games/ui';
+import { AVATARS, defaultAvatar } from '@games/shared';
+import { AvatarPicker } from './AvatarPicker';
 import { useRoom } from '../socket/useRoom';
+import { useOpenRooms } from '../useApi';
 
 export function EntryPage({ initialCode, onEntered }: { initialCode: string; onEntered: () => void }) {
-  const { t, tError } = useI18n();
+  const { t, gameT, tError } = useI18n();
+  const openRooms = useOpenRooms();
   const snap = useRoom();
+  useEffect(() => setMusicAuto(true), []);
   const [name, setName] = useState(savedName);
+  const [avatar, setAvatar] = useState<string | null>(savedAvatar);
+  const [picking, setPicking] = useState(false);
+  const shownAvatar = avatar ?? (name.trim() ? defaultAvatar(name.trim()) : AVATARS[0]);
   const [code, setCode] = useState(initialCode);
   const [tvCode, setTvCode] = useState('');
   const [error, setError] = useState<string | null>(snap.exitReason ? t(snap.exitReason) : null);
@@ -31,10 +42,14 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
     return true;
   };
 
+  const joinRoom = (roomCode: string) => {
+    if (needName() || !roomCode.trim()) return;
+    void run(() => roomClient.join(roomCode.trim().toUpperCase(), name.trim()));
+  };
+
   const join = (e: FormEvent) => {
     e.preventDefault();
-    if (needName() || !code.trim()) return;
-    void run(() => roomClient.join(code.trim().toUpperCase(), name.trim()));
+    joinRoom(code);
   };
 
   const create = () => {
@@ -55,13 +70,17 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
           <h1 className="text-3xl font-black tracking-tight">🎲 {t('app_name')}</h1>
           <p className="mt-1 text-white/60">{t('tagline')}</p>
         </div>
-        <LanguageSwitcher />
+        <div className="flex items-center gap-1"><MusicToggle /><LanguageSwitcher /></div>
       </header>
 
       {error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
 
       <div className="card">
         <label className="label" htmlFor="name">{t('your_name')}</label>
+        <div className="flex items-center gap-2">
+        <button type="button" aria-label={t('pick_avatar')} aria-expanded={picking} className="shrink-0 rounded-full ring-accent focus:ring-2" onClick={() => setPicking(p => !p)}>
+          <Avatar name={name || '?'} avatar={shownAvatar} size={48} />
+        </button>
         <input
           id="name"
           className="input"
@@ -71,6 +90,12 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
           placeholder={t('name_placeholder')}
           onChange={e => setName(e.target.value)}
         />
+        </div>
+        {picking && (
+          <div className="mt-3">
+            <AvatarPicker label={t('pick_avatar')} value={shownAvatar} onPick={a => { setAvatar(a); saveAvatar(a); setPicking(false); }} />
+          </div>
+        )}
       </div>
 
       <button className="btn-primary w-full py-4 text-lg" disabled={busy} onClick={create}>
@@ -81,6 +106,38 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
         <button className="btn-ghost w-full" disabled={busy} onClick={() => void run(() => roomClient.join(saved.code, saved.seats[0].name))}>
           ↩ {t('rejoin', { code: saved.code })}
         </button>
+      )}
+
+      {openRooms.length > 0 && (
+        <section className="card">
+          <h2 className="mb-3 text-lg font-bold">{t('open_rooms')}</h2>
+          <ul className="grid gap-2">
+            {openRooms.map(r => {
+              const gt = r.gameId ? gameT(r.gameId) : null;
+              return (
+                <li key={r.code}>
+                  <button
+                    disabled={busy}
+                    onClick={() => joinRoom(r.code)}
+                    className="flex w-full items-center gap-3 rounded-xl bg-night-700 p-3 text-left transition hover:bg-night-600 disabled:opacity-40"
+                  >
+                    <span className="text-2xl">{gt ? gt('icon') : '🎲'}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold">{t('room_of', { name: r.host })}</span>
+                      <span className="block truncate text-sm text-white/60">
+                        {gt ? `${gt('name')} · ` : ''}{t('player_count', { count: r.players })}
+                      </span>
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.status === 'lobby' ? 'bg-mint/20 text-mint' : 'bg-accent/20 text-accent'}`}>
+                      {r.status === 'lobby' ? t('in_lobby') : t('in_game')}
+                    </span>
+                    <span className="font-mono text-sm tracking-widest text-white/40">{r.code}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       <form className="card" onSubmit={join}>
