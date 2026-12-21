@@ -76,6 +76,8 @@ export interface GameHttpResponse {
   json(data: unknown): void;
   html(markup: string): void;
   redirect(url: string): void;
+  /** Raw bytes (e.g. audio), cached by the browser for `maxAgeSeconds` */
+  send(body: Uint8Array, type: string, maxAgeSeconds?: number): void;
 }
 export type GameHttpHandler = (req: GameHttpRequest, res: GameHttpResponse) => void | Promise<void>;
 
@@ -105,6 +107,8 @@ export interface GameServerHooks {
 export interface GameContext<A> {
   /** Room code (e.g. to look up runtime data of the game's server part) */
   room: string;
+  /** Admins of the room right now (e.g. for host-only actions) */
+  admins: readonly PlayerId[];
   /** Server time (Unix ms) for this action. Use this, never Date.now(). */
   now: number;
   /** Seeded per room and kept across restarts. Use this, never Math.random(). */

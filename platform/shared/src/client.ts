@@ -28,6 +28,13 @@ export interface GameUiProps<V = unknown, A = unknown> {
   admin: boolean;
   /** Subscribe to synced cues; returns unsubscribe. `delayMs` is when to fire, already clock-corrected. */
   onCue: (handler: (cue: CueMessage, delayMs: number) => void) => () => void;
+  /**
+   * The other players sharing this device (not `me`, no spectators). Lets a game offer an
+   * action to them right where it happens (e.g. a challenge) instead of a seat switch.
+   */
+  otherSeats: Array<{ id: PlayerId; name: string }>;
+  /** Like `send`, for one of `otherSeats` */
+  sendAs: (seat: PlayerId, action: A) => Promise<string | null>;
 }
 
 /**
@@ -43,6 +50,14 @@ export interface GameAudio {
   /** Short built-in sound */
   effect(kind: SoundEffect, delayMs?: number): void;
   muted(): boolean;
+  /** The shared, gesture-unlocked AudioContext, for games that make their own sound */
+  context(): AudioContext | null;
+  /** The game plays its own music: the platform's background music steps back while on */
+  ownMusic(on: boolean): void;
+  /** Music volume of this device, 0–1 (the TV follows the room's setting) */
+  musicVolume(): number;
+  /** Mute or music volume changed */
+  onChange(fn: () => void): () => void;
 }
 
 export interface GameSettingsProps<C = unknown> {

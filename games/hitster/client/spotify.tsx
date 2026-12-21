@@ -77,6 +77,7 @@ export function AudioPanel({ request: requestProp, t, lang, readOnly = false }: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  const [loading, setLoading] = useState<'idle' | 'busy' | 'done'>('idle');
   const saved = savedLogin();
   const manage = !!status?.canManage && !readOnly;
 
@@ -92,8 +93,12 @@ export function AudioPanel({ request: requestProp, t, lang, readOnly = false }: 
   };
 
   const loadDevices = useCallback(async () => {
+    setLoading('busy');
     const res = await request<SpotifyDevice[]>({ type: 'audio_devices' });
-    if (res.ok) setDevices(res.data); else setError(res.error);
+    if (res.ok) { setDevices(res.data); setError(null); } else setError(res.error);
+    // Same list as before is easy to miss: say that it was looked up
+    setLoading('done');
+    setTimeout(() => setLoading(l => (l === 'done' ? 'idle' : l)), 2000);
   }, [request]);
 
   const linked = !!status?.account;
@@ -159,7 +164,11 @@ export function AudioPanel({ request: requestProp, t, lang, readOnly = false }: 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold">{t('spotify_devices')}</span>
-                {manage && <button type="button" className="text-sm font-semibold hx-pink" style={{ minHeight: 36 }} onClick={() => void loadDevices()}>{t('spotify_refresh')}</button>}
+                {manage && (
+                  <button type="button" className="text-sm font-semibold hx-pink disabled:opacity-60" style={{ minHeight: 36 }} disabled={loading === 'busy'} onClick={() => void loadDevices()}>
+                    {loading === 'busy' ? t('spotify_refreshing') : loading === 'done' ? t('spotify_refreshed') : t('spotify_refresh')}
+                  </button>
+                )}
               </div>
               {!manage && <p className="flex items-center gap-2 text-sm"><IconSpeaker /> {status.deviceName ?? '–'}</p>}
               {manage && devices && devices.length === 0 && <p className="text-xs hx-muted">{t('spotify_no_devices')}</p>}
@@ -171,6 +180,7 @@ export function AudioPanel({ request: requestProp, t, lang, readOnly = false }: 
                   <span className="text-xs hx-muted">{d.type}</span>
                 </button>
               ))}
+              {manage && devices && devices.length > 0 && <p className="text-xs hx-muted">{t('spotify_device_missing')}</p>}
             </div>
           )}
           {!manage && <p className="text-xs hx-muted">{t('spotify_only_admin')}</p>}

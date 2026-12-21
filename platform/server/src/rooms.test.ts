@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameError, defineGame, type AnyGamePlugin } from '@games/shared';
-import { RoomManager, type Clock, type Outbox } from './rooms';
+import { tokenKey, RoomManager, type Clock, type Outbox } from './rooms';
 
 /** Fake clock: timers fire only when advance() passes them */
 function fakeClock() {
@@ -65,7 +65,7 @@ function setup() {
   const logs: string[] = [];
   const deleted: string[] = [];
   const outbox: Outbox = { changed: () => {}, cue: () => {}, deleted: c => deleted.push(c), log: (c, a, m) => logs.push(`${c} ${a}: ${m}`) };
-  const rooms = new RoomManager({ games: new Map<string, AnyGamePlugin>([['counter', counter]]), outbox, clock, emptyRoomTtlMs: 60_000 });
+  const rooms = new RoomManager({ games: new Map<string, AnyGamePlugin>([['counter', counter]]), outbox, clock, emptyRoomTtlMs: 60_000, newPlayerId: token => token });
   return { rooms, advance, deleted, logs };
 }
 
@@ -93,14 +93,61 @@ describe('RoomManager', () => {
     ok(await rooms.start(code, 'aaaaaaaa'));
   });
 
-  it('creates and joins; namesake takes over an offline seat', () => {
-    const { rooms } = setup();
+  it('creates and joins; a namesake takes over a seat only after a minute offline', () => {
+    const { rooms, advance } = setup();
     const { code } = lobby(rooms);
     ok(rooms.join('bbbbbbbb', code, 'Ben'));
     expect(rooms.join('cccccccc', code, 'ben')).toMatchObject({ ok: false, code: 'name_taken' });
     rooms.presence(code, 'bbbbbbbb', false);
-    expect(rooms.join('cccccccc', code, 'Ben')).toMatchObject({ ok: true, sessionId: 'bbbbbbbb' });
+    expect(rooms.join('cccccccc', code, 'Ben')).toMatchObject({ ok: false, code: 'name_just_left', params: { name: 'Ben', seconds: 60 } });
+    advance(45_000);
+    expect(rooms.join('cccccccc', code, 'Ben')).toMatchObject({ ok: false, code: 'name_just_left', params: { seconds: 15 } });
+    advance(15_000);
+    expect(rooms.join('cccccccc', code, 'Ben')).toMatchObject({ ok: true, playerId: 'bbbbbbbb' });
     expect(rooms.get(code)!.players).toHaveLength(2);
+    // The seat now belongs to the new device: the old one is a stranger named Ben
+    rooms.presence(code, 'bbbbbbbb', true);
+    expect(rooms.join('bbbbbbbb', code, 'Ben')).toMatchObject({ ok: false, code: 'name_taken' });
+    rooms.presence(code, 'bbbbbbbb', false);
+    advance(60_000);
+    expect(rooms.join('bbbbbbbb', code, 'Ben')).toMatchObject({ ok: true, playerId: 'bbbbbbbb' });
+  });
+
+  it('keeps the session token secret: public ids are random, room info has no token or hash', () => {
+    const { clock } = fakeClock();
+    const outbox: Outbox = { changed: () => {}, cue: () => {}, deleted: () => {}, log: () => {} };
+    const rooms = new RoomManager({ games: new Map<string, AnyGamePlugin>([['counter', counter]]), outbox, clock });
+    const anna = ok(rooms.create('anna-secret-token', 'Anna'));
+    const ben = ok(rooms.join('ben-secret-token', anna.code, 'Ben'));
+    expect(anna.playerId).not.toBe('anna-secret-token');
+    expect(ben.playerId).not.toBe(anna.playerId);
+    const info = JSON.stringify(rooms.info(anna.code, 0));
+    expect(info).not.toContain('secret');
+    expect(info).not.toContain(tokenKey('ben-secret-token'));
+    expect(info).not.toContain('offlineSince');
+    // Knowing Ben's public id opens nothing: joining with it as a token is a new player
+    expect(rooms.join(ben.playerId, anna.code, 'Mallory')).toMatchObject({ ok: true });
+    expect(rooms.get(anna.code)!.players.find(p => p.name === 'Mallory')!.id).not.toBe(ben.playerId);
+    // Same token again: back in the same seat
+    expect(rooms.join('ben-secret-token', anna.code, 'Ben')).toMatchObject({ ok: true, playerId: ben.playerId });
+    // The state file keeps only hashes
+    expect(JSON.stringify(rooms.snapshot())).not.toContain('ben-secret-token');
+  });
+
+  it('restores rooms saved before tokens were split, and drops rooms that were empty too long', () => {
+    const a = setup();
+    const { code } = lobby(a.rooms);
+    ok(a.rooms.join('bbbbbbbb', code, 'Ben'));
+    const old = JSON.parse(JSON.stringify(a.rooms.snapshot()));
+    for (const p of old[0].players) { delete p.key; delete p.offlineSince; }
+    const gone = { ...structuredClone(old[0]), code: 'GONE', emptySince: -120_000 };
+    const b = setup();
+    b.rooms.restore([...old, gone]);
+    expect(b.rooms.get('GONE')).toBeUndefined();
+    // Old devices still have their id as token and get their seats back
+    expect(b.rooms.join('bbbbbbbb', code, 'Ben')).toMatchObject({ ok: true, playerId: 'bbbbbbbb' });
+    // Anna was online when saved: her seat is protected for a minute after the restart
+    expect(b.rooms.join('zzzzzzzz', code, 'Anna')).toMatchObject({ ok: false, code: 'name_just_left' });
   });
 
   it('runs a game: actions, errors roll back, timers fire, hidden views', async () => {
@@ -222,7 +269,7 @@ describe('teams', () => {
       result: () => null,
     });
     const outbox: Outbox = { changed: () => {}, cue: () => {}, deleted: () => {}, log: () => {} };
-    const rooms = new RoomManager({ games: new Map<string, AnyGamePlugin>([['teamgame', teamGame], ['counter', counter]]), outbox, clock });
+    const rooms = new RoomManager({ games: new Map<string, AnyGamePlugin>([['teamgame', teamGame], ['counter', counter]]), outbox, clock, newPlayerId: token => token });
     const { code } = ok(rooms.create('aaaaaaaa', 'Anna'));
     ok(rooms.selectGame(code, 'aaaaaaaa', 'teamgame'));
     ok(rooms.join('bbbbbbbb', code, 'Ben'));

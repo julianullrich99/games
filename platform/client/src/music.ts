@@ -13,8 +13,8 @@ import { audioContext, isGameAudioPlaying, isMuted, onGameAudioChange, onMutedCh
 export type MusicPref = 'on' | 'off' | 'auto';
 const PREF_KEY = 'games_music';
 const VOLUME_KEY = 'games_music_volume';
-/** Master gain at volume 1 */
-const MAX_GAIN = 0.12;
+/** Master gain at volume 1 (the voices themselves are quiet: pads at 0.04–0.05, bass 0.16) */
+const MAX_GAIN = 0.5;
 const BPM = 78;
 const BEAT = 60 / BPM;
 const LOOKAHEAD_S = 1.2;
@@ -66,9 +66,19 @@ function wanted(): boolean {
   return (pref === 'on' || (pref === 'auto' && autoWanted)) && !isMuted();
 }
 
+/** A game plays its own music right now */
+let gameMusic = false;
+
 function level(): number {
   const v = volumeOverride ?? volume;
-  return wanted() && !isGameAudioPlaying() && v > 0 ? MAX_GAIN * v * v : 0;
+  return wanted() && !isGameAudioPlaying() && !gameMusic && v > 0 ? MAX_GAIN * v * v : 0;
+}
+
+/** A game has its own music: step back while on */
+export function setGameMusic(on: boolean): void {
+  if (gameMusic === on) return;
+  gameMusic = on;
+  update();
 }
 
 function ensureGraph(ctx: AudioContext): void {
@@ -77,7 +87,8 @@ function ensureGraph(ctx: AudioContext): void {
   master.gain.value = 0;
   filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = 1800;
+  // Soft, but bright enough for phone speakers
+  filter.frequency.value = 3200;
   filter.Q.value = 0.4;
   filter.connect(master).connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
@@ -229,6 +240,7 @@ export function setMusicVolumeOverride(next: number | null): void {
 }
 
 export function onMusicChange(fn: () => void): () => void {
+  // (mute changes call update() too, so listeners hear about them)
   listeners.add(fn);
   return () => { listeners.delete(fn); };
 }

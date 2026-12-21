@@ -17,6 +17,7 @@ npm run build        # platform/server/dist/index.js (bundled) + platform/client
 npm start            # serves the built client on :3000
 node scripts/smoke.mjs http://localhost:3000   # full game over sockets
 node scripts/smoke-hitster.mjs http://localhost:3000   # Hitster round (test songs without Spotify credentials)
+node scripts/smoke-spruchreif.mjs http://localhost:3000   # Spruchreif: two whole shows, leaks, host controls
 ```
 
 Several players: open more browser tabs, or use **Add a player on this device** in the lobby. TV view: `/?tv=CODE`.
@@ -30,4 +31,4 @@ Several players: open more browser tabs, or use **Add a player on this device** 
 
 ## Deployment
 
-`docker build .` gives one image: the server runs `node server.js` on port 8080 and serves the client. Set `HANDOFF_FILE` to a mounted path so running games survive restarts. See `deploy/compose.example.yaml` and `.env.example`.
+`docker build .` gives one image: the server runs `node server.js` on port 8080 and serves the client. Set `HANDOFF_FILE` to a mounted path so rooms and running games survive restarts and crashes. See `deploy/compose.example.yaml` and `.env.example`.

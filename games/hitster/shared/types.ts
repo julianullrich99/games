@@ -34,7 +34,8 @@ export const CARDS_TO_WIN = { min: 1, max: 30, default: 6 } as const;
 export const TURN_SECONDS_OPTIONS = [30, 60, 90, 120, 180, null] as const;
 export const STARTING_TOKENS: Record<GameMode, number> = { original: 2, pro: 5, expert: 3, cooperative: 5 };
 export const MAX_TOKENS = 5;
-export const CHALLENGE_MS = 3_000;
+/** Time for the others to challenge after a card was placed (counted down on every screen) */
+export const CHALLENGE_MS = 8_000;
 export const REVEAL_MS = 5_000;
 /** Wait for an offline player on turn before skipping them */
 export const OFFLINE_WAIT_MS = 15_000;

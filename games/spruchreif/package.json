@@ -1,0 +1,20 @@
+{
+  "name": "@games/spruchreif",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./server/index.ts",
+    "./client": "./client/index.tsx"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/shrikhand": "^5.3.1",
+    "@games/shared": "*",
+    "@games/ui": "*"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { COOP } from '../shared/types';
+import { CHALLENGE_MS, COOP } from '../shared/types';
 import {
   Coins,
   EndScreen,
@@ -31,7 +31,7 @@ type Guess = { title: string; artist: string; year: string };
 const NO_GUESS: Guess = { title: '', artist: '', year: '' };
 
 export default function Game(props: Props) {
-  const { view, me, players, send, t, serverTime, audio, admin, request, lang } = props;
+  const { view, me, players, send, sendAs, otherSeats, t, serverTime, audio, admin, request, lang } = props;
   useTurnAudio(props);
   const now = useNow(serverTime);
   const turn = view.turn;
@@ -45,9 +45,9 @@ export default function Game(props: Props) {
 
   // New turn (or another seat on this device): fresh placeholder and guess
   const activeEntity = turn?.entityId ?? null;
-  const activeCards = view.entities.find(e => e.id === activeEntity)?.cards ?? [];
   useEffect(() => {
-    setSlot(Math.floor(activeCards.length / 2) + (activeCards.length % 2));
+    // No spot picked at first: the player taps a gap
+    setSlot(null);
     setGuess(NO_GUESS);
     setError(null);
     setShowMine(false);
@@ -105,10 +105,27 @@ export default function Game(props: Props) {
   const ownTimeline = watching && showMine && myEntity && myEntity.id !== activeEntity;
   const timelineEntity = ownTimeline ? myEntity! : view.entities.find(e => e.id === activeEntity);
   const left = secondsUntil(turn.deadline, now);
-  const ring = turn.deadline && view.config.turnSeconds ? (turn.deadline - now) / (view.config.turnSeconds * 1000) : null;
+  // The record's ring counts down: the turn while placing, then the challenge window
+  const challengeLeft = turn.phase === 'challenge' ? secondsUntil(turn.challengeEnds, now) : 0;
+  const ring = turn.phase === 'place' && turn.deadline && view.config.turnSeconds
+    ? (turn.deadline - now) / (view.config.turnSeconds * 1000)
+    : turn.phase === 'challenge' && turn.challengeEnds ? (turn.challengeEnds - now) / CHALLENGE_MS : null;
+  const ringLabel = turn.phase === 'place' && view.config.turnSeconds && turn.deadline ? String(left) : turn.phase === 'challenge' ? String(challengeLeft) : '?';
   const playing = isPlaying(view, now, audio.muted());
   const challengeOpen = canChallenge(view, me);
   const iChallenged = !!me && turn.challengers.includes(me);
+  // Others on this phone: the server decides whether they may; the placer's teammates never
+  const activeMembers = view.entities.find(e => e.id === turn.activeId)?.members ?? [turn.activeId];
+  const localChallengers = turn.phase === 'challenge' && view.config.mode !== 'cooperative'
+    ? otherSeats.filter(s => s.id !== turn.activeId && !activeMembers.includes(s.id))
+    : [];
+  const challengeAs = async (id: string) => {
+    setBusy(true);
+    const err = await sendAs(id, { type: 'challenge' });
+    setBusy(false);
+    setError(err);
+    if (!err) navigator.vibrate?.(30);
+  };
 
   return (
     <div className="hx flex flex-col gap-4 pb-48">
@@ -119,16 +136,16 @@ export default function Game(props: Props) {
         <RevealPanel view={view} players={players} t={t} now={now} />
       ) : (
         <div className="flex items-center gap-4 rounded-3xl p-4 hx-surface">
-          <Record size={84} spinning={playing} ring={turn.phase === 'place' ? ring : null} art={mine ? turn.albumArt : undefined} />
+          <Record size={84} spinning={playing} ring={ring} label={ringLabel} art={mine ? turn.albumArt : undefined} />
           <div className="min-w-0 flex-1">
             <div className={`hx-display text-2xl leading-tight ${mine ? 'hx-pink' : ''}`}>
               {turn.phase === 'waiting' ? t('waiting_offline', { name: activeName, s: left }) : turnTitle(view, players, me, t)}
             </div>
             <div className="mt-1 text-sm hx-muted">
               {turn.phase === 'challenge'
-                ? t('placed_wait')
+                ? t(mine ? 'placed_wait_mine' : 'placed_wait', { s: challengeLeft })
                 : turn.phase === 'place'
-                  ? turn.speaker === undefined && turn.streamUrl === undefined ? t('loading_song') : !turn.speaker && turn.streamUrl === null ? t('no_preview') : view.config.turnSeconds ? t('seconds_left', { s: left }) : t('no_limit_hint')
+                  ? turn.speaker === undefined && turn.streamUrl === undefined ? t('loading_song') : !turn.speaker && turn.streamUrl === null ? t('no_preview') : view.config.turnSeconds ? t('where_does_it_go') : t('no_limit_hint')
                   : null}
             </div>
             {turn.speaker && (
@@ -186,7 +203,7 @@ export default function Game(props: Props) {
             {error && <div className="rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(255,107,107,0.15)', color: '#ff9b9b' }}>{error}</div>}
             <button type="button" className="hx-btn hx-btn-primary w-full text-lg" disabled={busy || slot === null}
               onClick={() => slot !== null && void act({ type: 'place', position: slot, guess: toGuess(guess) })}>
-              {t('place_here')}
+              {slot === null ? t('pick_gap') : t('place_here')}
             </button>
             {tokens && <div className="grid grid-cols-2 gap-2">
               {tokens && (
@@ -204,7 +221,7 @@ export default function Game(props: Props) {
         </div>
       )}
 
-      {(challengeOpen || (iChallenged && turn.phase === 'challenge')) && (
+      {(challengeOpen || (iChallenged && turn.phase === 'challenge') || localChallengers.length > 0) && (
         <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: 'linear-gradient(transparent, var(--bg) 30%)' }}>
           <div className="mx-auto flex max-w-lg flex-col gap-2 rounded-2xl p-4 hx-surface">
             <div className="font-semibold">{t('is_wrong', { name: activeName })}</div>
@@ -214,9 +231,19 @@ export default function Game(props: Props) {
               </div>
             )}
             {error && <div className="text-sm" style={{ color: '#ff9b9b' }}>{error}</div>}
-            <button type="button" className="hx-btn hx-btn-primary w-full" disabled={busy || iChallenged} onClick={() => void act({ type: 'challenge' })}>
-              <IconFlag /> {iChallenged ? t('challenged') : t('challenge')}
-            </button>
+            {(challengeOpen || iChallenged) && (
+              <button type="button" className="hx-btn hx-btn-primary w-full" disabled={busy || iChallenged} onClick={() => void act({ type: 'challenge' })}>
+                <IconFlag /> {iChallenged ? t('challenged') : t('challenge')}{localChallengers.length > 0 && me ? ` · ${nameOf(view, players, me, t)}` : ''}
+              </button>
+            )}
+            {localChallengers.map(s => {
+              const done = turn.challengers.includes(s.id);
+              return (
+                <button key={s.id} type="button" className="hx-btn hx-btn-primary w-full" disabled={busy || done} onClick={() => void challengeAs(s.id)}>
+                  <IconFlag /> {done ? t('challenged') : t('challenge')} · {s.name}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

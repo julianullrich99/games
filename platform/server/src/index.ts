@@ -6,7 +6,8 @@ import { fileURLToPath } from 'url';
 import { Server, type Socket } from 'socket.io';
 import type { Ack, ClientToServerEvents, GameHttpResponse, GameServerApi, PlayerId, ServerToClientEvents } from '@games/shared';
 import { games, gameListings } from './games';
-import { takeHandoff, writeHandoff } from './handoff';
+import { readHandoff, throttledWriter, writeHandoff } from './handoff';
+import { RateLimiter, TokenBucket, clientIp } from './limits';
 import { RoomManager, type Result } from './rooms';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -15,7 +16,9 @@ const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS ?? 30 * 60 * 1000
 const CLIENT_DIST = process.env.CLIENT_DIST ?? join(dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
 interface SocketData {
-  sessionId: string;
+  /** The device's secret session token (one per seat). Only its hash is kept in rooms. */
+  token: string;
+  ip: string;
   code: string | null;
   /** Player id this socket acts for, or 'tv' for an observer screen */
   seat: PlayerId | 'tv' | null;
@@ -32,7 +35,14 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string,
   cors: process.env.CLIENT_URL ? { origin: process.env.CLIENT_URL } : undefined,
   pingInterval: 10_000,
   pingTimeout: 8_000,
+  // Our messages are small; this caps what one packet can make us parse
+  maxHttpBufferSize: 64 * 1024,
 });
+
+// Limits against floods from the open internet; generous for a family behind one router
+const MAX_SOCKETS_PER_IP = 80;
+const socketsPerIp = new Map<string, number>();
+const roomCreations = new RateLimiter(15, 10 * 60 * 1000);
 
 const pendingChanges = new Set<string>();
 
@@ -40,9 +50,13 @@ const rooms = new RoomManager({
   games,
   emptyRoomTtlMs: EMPTY_ROOM_TTL_MS,
   outbox: {
-    changed: code => broadcastSoon(code),
+    changed: code => {
+      broadcastSoon(code);
+      state.soon();
+    },
     cue: (code, cue) => io.to(code).emit('game:cue', { ...cue, serverNow: Date.now() }),
     deleted: code => {
+      state.soon();
       for (const socket of roomSockets(code)) {
         socket.emit('room:closed');
         detach(socket);
@@ -130,28 +144,46 @@ function seated(socket: GameServerSocket): { code: string; player: PlayerId } | 
 const notInRoom = { ok: false as const, code: 'not_in_room' };
 const reply = (ack: unknown, res: Result) => { if (typeof ack === 'function') (ack as Ack)(res); };
 
-const SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
+// The token is secret: random, from the device, never shown to anyone else
+const TOKEN_RE = /^[A-Za-z0-9-]{16,64}$/;
 
 io.use((socket, next) => {
-  const sessionId = (socket.handshake.auth as { sessionId?: unknown }).sessionId;
-  if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) return next(new Error('invalid_session'));
-  socket.data = { sessionId, code: null, seat: null, name: '' };
+  const token = (socket.handshake.auth as { sessionId?: unknown }).sessionId;
+  if (typeof token !== 'string' || !TOKEN_RE.test(token)) return next(new Error('invalid_session'));
+  const ip = clientIp(socket.handshake.headers['x-forwarded-for'], socket.handshake.address);
+  const count = socketsPerIp.get(ip) ?? 0;
+  if (count >= MAX_SOCKETS_PER_IP) return next(new Error('too_many_connections'));
+  socketsPerIp.set(ip, count + 1);
+  socket.once('disconnect', () => {
+    const left = (socketsPerIp.get(ip) ?? 1) - 1;
+    if (left > 0) socketsPerIp.set(ip, left);
+    else socketsPerIp.delete(ip);
+  });
+  socket.data = { token, ip, code: null, seat: null, name: '' };
   next();
 });
 
 io.on('connection', (socket: GameServerSocket) => {
+  // Every event costs a token; a client that floods gets 'rate_limited' instead of work
+  const bucket = new TokenBucket(40, 15);
+  socket.use((packet, next) => {
+    if (bucket.take()) return next();
+    const ack = packet[packet.length - 1];
+    if (typeof ack === 'function') (ack as Ack)({ ok: false, code: 'rate_limited' });
+  });
+
   socket.on('room:create', (req, ack) => {
-    const res = rooms.create(socket.data.sessionId, req?.name, req?.avatar);
-    if (res.ok) attach(socket, res.code, res.sessionId, rooms.get(res.code)!.players[0].name);
+    if (!roomCreations.take(socket.data.ip)) return reply(ack, { ok: false, code: 'rate_limited' });
+    const res = rooms.create(socket.data.token, req?.name, req?.avatar);
+    if (res.ok) attach(socket, res.code, res.playerId, rooms.get(res.code)!.players[0].name);
     reply(ack, res);
   });
 
   socket.on('room:join', (req, ack) => {
-    const res = rooms.join(socket.data.sessionId, req?.code, req?.name, req?.avatar);
+    const res = rooms.join(socket.data.token, req?.code, req?.name, req?.avatar);
     if (res.ok) {
-      socket.data.sessionId = res.sessionId; // took over a namesake's seat
-      const player = rooms.get(res.code)!.players.find(p => p.id === res.sessionId)!;
-      attach(socket, res.code, res.sessionId, player.name);
+      const player = rooms.get(res.code)!.players.find(p => p.id === res.playerId)!;
+      attach(socket, res.code, res.playerId, player.name);
     }
     reply(ack, res);
   });
@@ -272,6 +304,10 @@ for (const plugin of games.values()) {
           json: data => { res.json(data); },
           html: markup => { res.type('html').send(markup); },
           redirect: url => { res.redirect(url); },
+          send: (body, type, maxAge = 0) => {
+            if (maxAge > 0) res.set('Cache-Control', `public, max-age=${maxAge}, immutable`);
+            res.type(type).send(Buffer.from(body.buffer, body.byteOffset, body.byteLength));
+          },
         };
         Promise.resolve(handler({
           params: req.params,
@@ -316,16 +352,39 @@ if (existsSync(CLIENT_DIST)) {
 
 // ── Start / stop ──────────────────────────────────────────────────────────────
 
+function saveState(): void {
+  if (!HANDOFF_FILE) return;
+  const runtime: Record<string, unknown> = {};
+  for (const plugin of games.values()) {
+    try {
+      const data = plugin.server?.saveRuntime?.();
+      if (data !== undefined) runtime[plugin.id] = data;
+    } catch (err) {
+      console.error(`[state] ${plugin.id} runtime`, err);
+    }
+  }
+  writeHandoff(HANDOFF_FILE, rooms.snapshot(), runtime);
+}
+
+let lastSaveError = 0;
+const state = throttledWriter(saveState, 1000, err => {
+  // A full disk would log on every change otherwise
+  if (Date.now() - lastSaveError > 60_000) console.error('[state] could not save', err);
+  lastSaveError = Date.now();
+});
+
 if (HANDOFF_FILE) {
-  const restored = takeHandoff(HANDOFF_FILE);
+  const restored = readHandoff(HANDOFF_FILE);
   if (restored) {
     for (const plugin of games.values()) {
       if (restored.runtime[plugin.id] === undefined || !plugin.server?.restoreRuntime) continue;
-      try { plugin.server.restoreRuntime(restored.runtime[plugin.id]); } catch (err) { console.error(`[handoff] ${plugin.id} runtime`, err); }
+      try { plugin.server.restoreRuntime(restored.runtime[plugin.id]); } catch (err) { console.error(`[state] ${plugin.id} runtime`, err); }
     }
     rooms.restore(restored.rooms);
-    console.log(`[handoff] resumed ${restored.rooms.length} room(s)`);
+    console.log(`[state] resumed ${rooms.all().length} of ${restored.rooms.length} room(s)`);
   }
+  // Games keep some data outside rooms (e.g. Spotify logins): save that now and then too
+  setInterval(() => state.soon(), 60_000).unref();
 }
 
 http.listen(PORT, () => {
@@ -338,22 +397,8 @@ function shutdown(signal: string): void {
   stopping = true;
   rooms.stopAll();
   if (HANDOFF_FILE) {
-    try {
-      const snapshot = rooms.snapshot();
-      const runtime: Record<string, unknown> = {};
-      for (const plugin of games.values()) {
-        try {
-          const data = plugin.server?.saveRuntime?.();
-          if (data !== undefined) runtime[plugin.id] = data;
-        } catch (err) {
-          console.error(`[handoff] ${plugin.id} runtime`, err);
-        }
-      }
-      writeHandoff(HANDOFF_FILE, snapshot, runtime);
-      console.log(`[handoff] ${signal}: saved ${snapshot.length} room(s)`);
-    } catch (err) {
-      console.error('[handoff] could not save', err);
-    }
+    state.flush();
+    console.log(`[state] ${signal}: saved ${rooms.all().length} room(s)`);
   }
   io.close();
   http.close(() => process.exit(0));

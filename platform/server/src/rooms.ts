@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'crypto';
+import { createHash, randomInt, randomUUID } from 'crypto';
 import {
   GameError,
   defaultAvatar,
@@ -24,10 +24,15 @@ import {
  */
 
 export interface Player {
+  /** Public: every device in the room sees it, games use it */
   id: PlayerId;
+  /** sha256 of the device's secret session token. Never sent to any client. */
+  key: string;
   name: string;
   avatar: string;
   online: boolean;
+  /** When the player's last device went away; null while online */
+  offlineSince: number | null;
   spectator: boolean;
 }
 
@@ -89,6 +94,11 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I / O
 const MAX_NAME = 20;
 const MAX_PLAYERS_PER_ROOM = 30;
 const MAX_TEAMS = 8;
+/** A seat can be taken over by name only after its owner was gone this long */
+export const TAKEOVER_AFTER_MS = 60_000;
+
+/** What the server keeps of a session token: its hash, so a leaked state file opens no seat */
+export const tokenKey = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 export function cleanName(name: unknown): string | null {
   if (typeof name !== 'string') return null;
@@ -102,6 +112,10 @@ export interface RoomManagerOptions {
   clock?: Clock;
   /** Delete a room this long after the last device left */
   emptyRoomTtlMs?: number;
+  /** At most this many rooms at once */
+  maxRooms?: number;
+  /** Public id for a new player; random. Tests make it predictable. */
+  newPlayerId?: (token: string) => PlayerId;
 }
 
 export class RoomManager {
@@ -115,12 +129,16 @@ export class RoomManager {
   private readonly out: Outbox;
   private readonly clock: Clock;
   private readonly emptyRoomTtlMs: number;
+  private readonly maxRooms: number;
+  private readonly newPlayerId: (token: string) => PlayerId;
 
   constructor(opts: RoomManagerOptions) {
     this.games = opts.games;
     this.out = opts.outbox;
     this.clock = opts.clock ?? realClock;
     this.emptyRoomTtlMs = opts.emptyRoomTtlMs ?? 30 * 60 * 1000;
+    this.maxRooms = opts.maxRooms ?? 300;
+    this.newPlayerId = opts.newPlayerId ?? (() => randomUUID());
   }
 
   get(code: string): Room | undefined {
@@ -133,17 +151,20 @@ export class RoomManager {
 
   // ── Lobby ─────────────────────────────────────────────────────────────────
 
-  create(sessionId: string, rawName: unknown, rawAvatar?: unknown): Result<{ code: string; sessionId: string }> {
+  /** token: the device's secret session token. Answers with the new player's public id. */
+  create(token: string, rawName: unknown, rawAvatar?: unknown): Result<{ code: string; playerId: PlayerId }> {
     const name = cleanName(rawName);
     if (!name) return fail('invalid_name');
+    if (this.rooms.size >= this.maxRooms) return fail('too_many_rooms');
     const code = this.newCode();
+    const id = this.newPlayerId(token);
     const room: Room = {
       code,
-      admins: [sessionId],
+      admins: [id],
       status: 'lobby',
       gameId: null,
       config: null,
-      players: [{ id: sessionId, name, avatar: isAvatar(rawAvatar) ? rawAvatar : defaultAvatar(name), online: true, spectator: false }],
+      players: [{ id, key: tokenKey(token), name, avatar: isAvatar(rawAvatar) ? rawAvatar : defaultAvatar(name), online: true, offlineSince: null, spectator: false }],
       teams: [],
       tvMusic: 0.5,
       game: null,
@@ -152,42 +173,50 @@ export class RoomManager {
     this.rooms.set(code, room);
     this.out.log(code, 'room', `created by ${name}`);
     this.out.changed(code);
-    return { ok: true, code, sessionId };
+    return { ok: true, code, playerId: id };
   }
 
   /**
-   * Join or rejoin. Same session → back in your seat. Name of an offline player → take over that
-   * seat (you get their session id). Name of an online player → name_taken.
+   * Join or rejoin. Same token → back in your seat. Name of a player who has been offline for
+   * TAKEOVER_AFTER_MS → take over that seat (it is bound to your token from now on, the old
+   * device loses it). Name of a player who is online or only just went away → refused.
    */
-  join(sessionId: string, rawCode: unknown, rawName: unknown, rawAvatar?: unknown): Result<{ code: string; sessionId: string }> {
+  join(token: string, rawCode: unknown, rawName: unknown, rawAvatar?: unknown): Result<{ code: string; playerId: PlayerId }> {
     const room = typeof rawCode === 'string' ? this.get(rawCode.trim()) : undefined;
     if (!room) return fail('room_not_found');
     const name = cleanName(rawName);
     if (!name) return fail('invalid_name');
 
-    const own = room.players.find(p => p.id === sessionId);
+    const key = tokenKey(token);
+    const own = room.players.find(p => p.key === key);
     const namesake = room.players.find(p => p.name.toLowerCase() === name.toLowerCase());
     if (own) {
       if (namesake && namesake !== own) return fail('name_taken');
       own.name = name;
       if (isAvatar(rawAvatar)) own.avatar = rawAvatar;
       this.setOnline(room, own, true);
-      return { ok: true, code: room.code, sessionId };
+      return { ok: true, code: room.code, playerId: own.id };
     }
     if (namesake) {
       if (namesake.online) return fail('name_taken');
-      this.out.log(room.code, 'room', `${name} took over their seat again`);
+      const waited = this.clock.now() - (namesake.offlineSince ?? 0);
+      if (waited < TAKEOVER_AFTER_MS) {
+        return fail('name_just_left', { name: namesake.name, seconds: Math.ceil((TAKEOVER_AFTER_MS - waited) / 1000) });
+      }
+      this.out.log(room.code, 'room', `${name}'s seat was taken over by another device`);
+      namesake.key = key;
       if (isAvatar(rawAvatar)) namesake.avatar = rawAvatar;
       this.setOnline(room, namesake, true);
-      return { ok: true, code: room.code, sessionId: namesake.id };
+      return { ok: true, code: room.code, playerId: namesake.id };
     }
     if (room.players.length >= MAX_PLAYERS_PER_ROOM) return fail('room_full');
     const spectator = room.status !== 'lobby';
-    room.players.push({ id: sessionId, name, avatar: isAvatar(rawAvatar) ? rawAvatar : defaultAvatar(name), online: true, spectator });
+    const id = this.newPlayerId(token);
+    room.players.push({ id, key, name, avatar: isAvatar(rawAvatar) ? rawAvatar : defaultAvatar(name), online: true, offlineSince: null, spectator });
     this.out.log(room.code, 'room', `${name} joined${spectator ? ' (spectator)' : ''}`);
     this.touch(room);
     this.out.changed(room.code);
-    return { ok: true, code: room.code, sessionId };
+    return { ok: true, code: room.code, playerId: id };
   }
 
   /** Socket count of a player dropped to zero or rose from zero */
@@ -517,6 +546,7 @@ export class RoomManager {
     const gen = this.generation.get(room.code) ?? 0;
     const ctx: GameContext<unknown> = {
       room: room.code,
+      admins: [...room.admins],
       now,
       random: () => {
         const r = nextRandom(seed);
@@ -578,7 +608,7 @@ export class RoomManager {
       status: room.status,
       gameId: room.gameId,
       config: room.config,
-      players: room.players.map(p => ({ ...p })),
+      players: room.players.map(({ id, name, avatar, online, spectator }) => ({ id, name, avatar, online, spectator })),
       observers,
       tvMusic: room.tvMusic,
     };
@@ -601,19 +631,29 @@ export class RoomManager {
 
   // ── Restart handoff ───────────────────────────────────────────────────────
 
-  /** Rooms as plain data, for the handoff file */
+  /** Rooms as plain data, for the state file. Holds token hashes: never send it to a client. */
   snapshot(): Room[] {
     return this.all().map(room => structuredClone(room));
   }
 
-  /** Take rooms from a handoff: everyone counts as offline until their browser reconnects */
+  /**
+   * Take rooms from the state file: everyone counts as offline until their browser reconnects.
+   * A room that was already empty keeps its clock and is dropped once that ran out.
+   */
   restore(rooms: Room[]): void {
     const now = this.clock.now();
     for (const room of rooms) {
       if (!Array.isArray(room.teams)) room.teams = [];
       if (typeof room.tvMusic !== 'number') room.tvMusic = 0.5;
-      for (const p of room.players) if (!isAvatar(p.avatar)) p.avatar = defaultAvatar(p.name);
-      // Handoff from a version with a single owner
+      for (const p of room.players) {
+        if (!isAvatar(p.avatar)) p.avatar = defaultAvatar(p.name);
+        // Saved before ids and tokens were split: the id was the token
+        if (typeof p.key !== 'string') p.key = tokenKey(p.id);
+        // Online until now: the owners get their minute to come back before anyone takes over
+        p.offlineSince = p.online || typeof p.offlineSince !== 'number' ? now : p.offlineSince;
+        p.online = false;
+      }
+      // Saved from a version with a single owner
       const legacy = room as Room & { ownerId?: PlayerId };
       if (!Array.isArray(room.admins)) room.admins = legacy.ownerId ? [legacy.ownerId] : [room.players[0]?.id].filter(Boolean);
       delete legacy.ownerId;
@@ -624,13 +664,15 @@ export class RoomManager {
         room.game = null;
         room.status = 'lobby';
       }
-      for (const p of room.players) p.online = false;
-      room.emptySince = now;
+      const emptySince = typeof room.emptySince === 'number' ? Math.min(room.emptySince, now) : now;
+      const left = emptySince + this.emptyRoomTtlMs - now;
+      if (left <= 0 || this.rooms.has(room.code)) continue;
+      room.emptySince = emptySince;
       this.rooms.set(room.code, room);
       if (room.game && room.status === 'playing') {
         for (const [id, timer] of Object.entries(room.game.timers)) this.schedule(room, id, timer.at, timer.action);
       }
-      this.scheduleDelete(room.code, this.emptyRoomTtlMs);
+      this.scheduleDelete(room.code, left);
     }
   }
 
@@ -665,6 +707,7 @@ export class RoomManager {
       return;
     }
     player.online = online;
+    player.offlineSince = online ? null : this.clock.now();
     this.out.log(room.code, 'room', `${player.name} ${online ? 'online' : 'offline'}`);
     if (online) this.touch(room);
     this.notifyPlayer(room, player.id, online ? 'online' : 'offline');

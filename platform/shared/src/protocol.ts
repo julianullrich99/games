@@ -64,12 +64,13 @@ export interface ErrorMessage {
 export type Ack<T = object> = (res: ({ ok: true } & T) | ({ ok: false } & ErrorMessage)) => void;
 
 export interface SocketAuth {
+  /** Secret session token of one seat on this device. Never the public player id. */
   sessionId: string;
 }
 
 export interface ClientToServerEvents {
-  'room:create': (req: { name: string; avatar?: string }, ack: Ack<{ code: string; sessionId: string }>) => void;
-  'room:join': (req: { code: string; name: string; avatar?: string }, ack: Ack<{ code: string; sessionId: string }>) => void;
+  'room:create': (req: { name: string; avatar?: string }, ack: Ack<{ code: string; playerId: PlayerId }>) => void;
+  'room:join': (req: { code: string; name: string; avatar?: string }, ack: Ack<{ code: string; playerId: PlayerId }>) => void;
   'room:observe': (req: { code: string }, ack: Ack) => void;
   'room:leave': () => void;
   'room:kick': (req: { playerId: PlayerId }) => void;

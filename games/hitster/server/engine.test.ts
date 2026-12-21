@@ -16,6 +16,7 @@ function fakeCtx(now = 1000) {
   const runs: Array<() => Promise<unknown>> = [];
   const ctx: Ctx = {
     room: 'TEST',
+    admins: [],
     now,
     random: () => 0.5,
     schedule: (id, inMs, action) => { timers.set(id, { inMs, action }); },

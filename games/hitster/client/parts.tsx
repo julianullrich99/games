@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameUiProps, PlayerInfo, TFunction } from '@games/shared';
 import { Avatar } from '@games/ui';
 import { COOP, type Card, type EntityView, type HitsterAction, type HitsterView, type LogEntry } from '../shared/types';
@@ -84,6 +84,7 @@ export function useTurnAudio({ view, audio, onCue, serverTime }: Props): void {
       case 'right': audio.effect('success', delayMs); break;
       case 'wrong': audio.effect('fail', delayMs); break;
       case 'challenge': audio.effect('tick', delayMs); break;
+      case 'named': audio.effect('chime', delayMs); navigator.vibrate?.([40, 60, 40]); break;
       case 'won': audio.effect('fanfare', delayMs); break;
     }
   }), [onCue, audio]);
@@ -114,8 +115,6 @@ export function isPlaying(view: HitsterView, now: number, muted: boolean): boole
 const icon = (d: ReactNode, size = 20) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 );
-export const IconUp = () => icon(<path d="M6 15l6-6 6 6" />);
-export const IconDown = () => icon(<path d="M6 9l6 6 6-6" />);
 export const IconMic = () => icon(<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></>);
 export const IconSwap = () => icon(<><path d="M7 7h11l-3-3M17 17H6l3 3" /></>);
 export const IconCart = () => icon(<><path d="M3 4h2l2.4 11h10.2L20 8H6.2" /><circle cx="9" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></>);
@@ -123,7 +122,6 @@ export const IconFlag = () => icon(<><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></>);
 export const IconCheck = () => icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 export const IconFlame = ({ size = 14 }: { size?: number }) => icon(<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1-3.6 2.2-4.8.2 1.8 1 2.8 2 3.2C11 9 11 6 12 3z" />, size);
 export const IconSpeaker = ({ size = 16 }: { size?: number }) => icon(<><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 010 7" /></>, size);
-export const IconGrip = () => icon(<><path d="M8 9h8M8 12h8M8 15h8" /></>, 18);
 export const IconExternal = ({ size = 16 }: { size?: number }) => icon(<><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /></>, size);
 export const IconCrown = ({ size = 56 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="#FFB547" stroke="#9A6412" strokeWidth={1.2} strokeLinejoin="round" aria-hidden="true">
@@ -192,11 +190,15 @@ export function Record({ size, spinning, ring, art, label = '?' }: {
         </svg>
       )}
       <div className={`hx-record absolute ${spinning ? 'hx-spinning' : ''}`} style={{ inset: stroke * 2 }}>
-        <div className="hx-record-label" style={{ fontSize: size * 0.18 }}>
+        <div className="hx-record-label">
           {art && <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60 blur-md" />}
-          <span className="relative">{label}</span>
         </div>
       </div>
+      {/* Outside the spinning disc: a countdown has to stay readable */}
+      <span className="absolute inset-0 flex items-center justify-center tabular-nums text-white"
+        style={{ fontSize: size * (label.length > 2 ? 0.15 : 0.19), fontFamily: "'Bricolage Grotesque', Inter, sans-serif", fontWeight: 800 }}>
+        {label}
+      </span>
     </div>
   );
 }
@@ -269,9 +271,9 @@ export function TimelineCard({ card, tone, big = false }: { card: Card; tone?: '
 }
 
 /**
- * Vertical timeline, oldest on top. `slot`: where the new card would go (interactive: drag the
- * placeholder, tap the upper / lower half of a card, or use the arrows), `pending`: placed but
- * not revealed, `reveal`: the flipped card at its spot.
+ * Vertical timeline, oldest on top. Interactive (`onSlot`): a "+" gap before, between and after
+ * the cards; tapping one picks that spot (`slot`), nothing is picked at first. `pending`: placed
+ * but not revealed, `reveal`: the flipped card at its spot.
  */
 export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
   cards: Card[];
@@ -281,57 +283,29 @@ export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
   pending?: number;
   reveal?: { card: Card; position: number; kept: boolean } | null;
 }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
   const interactive = !!onSlot && !reveal;
   // A kept card is already in `cards`; a lost one is shown at its spot
   const shown = reveal && !reveal.kept
     ? [...cards.slice(0, reveal.position), reveal.card, ...cards.slice(reveal.position)]
     : cards;
-  const n = cards.length;
 
-  /** Slot index for a pointer at clientY: behind every card whose middle is above it */
-  const indexAt = (y: number): number => {
-    const els = listRef.current?.querySelectorAll<HTMLElement>('[data-card]') ?? [];
-    let i = 0;
-    els.forEach(el => {
-      const r = el.getBoundingClientRect();
-      if (r.top + r.height / 2 < y) i += 1;
-    });
-    return i;
+  const gap = (i: number) => {
+    const picked = slot === i;
+    const where = i === 0 ? t('gap_first') : i === shown.length ? t('gap_last') : t('gap_between', { a: shown[i - 1].releaseYear, b: shown[i].releaseYear });
+    return (
+      <button key={`gap-${i}`} type="button" aria-pressed={picked} aria-label={where}
+        className={`flex w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${picked ? 'hx-slot py-3' : 'py-1.5'}`}
+        style={picked ? { animation: 'none' } : { border: '1.5px dashed var(--track-off)', color: 'var(--muted)' }}
+        onClick={() => { onSlot!(i); navigator.vibrate?.(10); }}>
+        {picked ? <><IconCheck /> <span className="hx-display text-lg">{t('here')}</span></> : <span className="text-lg leading-none">+</span>}
+      </button>
+    );
   };
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (!interactive) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDragging(true);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragging || !onSlot) return;
-    const i = indexAt(e.clientY);
-    if (i !== slot) { onSlot(i); navigator.vibrate?.(8); }
-    // Scroll along near the screen edges (bottom: above the action bar)
-    if (e.clientY < 90) window.scrollBy(0, -14);
-    else if (e.clientY > window.innerHeight - 190) window.scrollBy(0, 14);
-  };
-  const endDrag = () => setDragging(false);
 
   const rows: ReactNode[] = [];
   for (let i = 0; i <= shown.length; i++) {
-    if (interactive && slot === i) {
-      rows.push(
-        <div key="slot"
-          className="hx-slot flex select-none items-center justify-between gap-2 px-3 py-2"
-          style={{ touchAction: 'none', cursor: dragging ? 'grabbing' : 'grab', transform: dragging ? 'scale(1.02)' : undefined, boxShadow: dragging ? '0 8px 24px rgba(255,79,163,0.35)' : undefined }}
-          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
-          <span className="flex items-center gap-2"><IconGrip /><span className="hx-display text-lg">{t('here')}</span></span>
-          <span className="flex gap-2" onPointerDown={e => e.stopPropagation()}>
-            <button type="button" className="hx-icon-btn" aria-label={t('move_up')} disabled={i === 0} onClick={() => onSlot!(i - 1)}><IconUp /></button>
-            <button type="button" className="hx-icon-btn" aria-label={t('move_down')} disabled={i === n} onClick={() => onSlot!(i + 1)}><IconDown /></button>
-          </span>
-        </div>,
-      );
-    } else if (pending === i && !reveal) {
+    if (interactive) rows.push(gap(i));
+    else if (pending === i && !reveal) {
       rows.push(
         <div key={`pending-${i}`} className="hx-slot flex items-center gap-3 px-3 py-3" style={{ animation: 'none' }}>
           <span className="hx-display text-2xl">?</span>
@@ -341,14 +315,8 @@ export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
     if (i < shown.length) {
       const card = shown[i];
       const isReveal = reveal && card === reveal.card;
-      const at = i;
       rows.push(
-        <div key={`${card.trackId}-${i}`} data-card
-          onClick={interactive ? e => {
-            const r = e.currentTarget.getBoundingClientRect();
-            onSlot!(e.clientY < r.top + r.height / 2 ? at : at + 1);
-          } : undefined}
-          style={{ cursor: interactive ? 'pointer' : undefined }}>
+        <div key={`${card.trackId}-${i}`}>
           <TimelineCard card={card} tone={isReveal ? (reveal.kept ? 'new' : 'wrong') : undefined} />
         </div>,
       );
@@ -357,9 +325,9 @@ export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-center text-xs uppercase tracking-wider hx-muted">▲ {t('oldest')}</div>
-      <div ref={listRef} className="flex flex-col gap-1.5">{rows}</div>
+      <div className="flex flex-col gap-1.5">{rows}</div>
       <div className="text-center text-xs uppercase tracking-wider hx-muted">▼ {t('newest')}</div>
-      {interactive && <div className="text-center text-xs hx-muted">{t('drag_hint')}</div>}
+      {interactive && slot === null && <div className="text-center text-xs hx-muted">{t('gap_hint')}</div>}
     </div>
   );
 }

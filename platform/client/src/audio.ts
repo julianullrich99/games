@@ -91,7 +91,7 @@ const EFFECTS: Record<SoundEffect, { notes: number[]; step: number; type: Oscill
   fanfare: { notes: [523.25, 659.25, 783.99, 1046.5], step: 0.14, type: 'triangle', length: 0.6 },
 };
 
-export function createGameAudio(log: (area: string, message: string) => void): GameAudio {
+export function createGameAudio(log: (area: string, message: string) => void): Pick<GameAudio, 'play' | 'stop' | 'effect' | 'muted'> {
   return {
     play(url, { delayMs = 0, offsetS = 0 } = {}) {
       if (!element) return;

@@ -15,7 +15,8 @@
     "react-dom": "^18.3.1",
     "socket.io-client": "^4.8.1",
     "@games/ui": "*",
-    "@games/hitster": "*"
+    "@games/hitster": "*",
+    "@games/spruchreif": "*"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.5",

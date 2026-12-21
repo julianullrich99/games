@@ -36,18 +36,28 @@ export interface RoomSnapshot {
   exitReason: 'kicked' | 'room_closed' | 'room_not_found' | null;
 }
 
+interface SavedSeat {
+  /** Secret: proves to the server that this device owns the seat. Never shown or sent to others. */
+  token: string;
+  /** Public player id, as the server told us ('' until it did) */
+  id: string;
+  name: string;
+}
+
 interface SavedRoom {
   code: string;
-  seats: Array<{ id: string; name: string }>;
+  seats: SavedSeat[];
 }
 
 const LAST_ROOM_KEY = 'games_last_room';
 const NAME_KEY = 'games_name';
 
-export function newId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
-  // Plain http on a LAN IP has no randomUUID
-  return Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10)).join('-');
+/** A new secret session token */
+export function newToken(): string {
+  // Plain http on a LAN IP has no randomUUID, but getRandomValues works there too
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (b: number) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function load<T>(key: string): T | null {
@@ -72,12 +82,17 @@ const AVATAR_KEY = 'games_avatar';
 export const savedAvatar = (): string | null => load<string>(AVATAR_KEY);
 export const saveAvatar = (avatar: string) => save(AVATAR_KEY, avatar);
 export const lastRoom = (): SavedRoom | null => {
-  const r = load<SavedRoom>(LAST_ROOM_KEY);
-  return r && typeof r.code === 'string' && Array.isArray(r.seats) && r.seats.length > 0 ? r : null;
+  const r = load<{ code?: unknown; seats?: Array<Partial<SavedSeat>> }>(LAST_ROOM_KEY);
+  if (!r || typeof r.code !== 'string' || !Array.isArray(r.seats) || r.seats.length === 0) return null;
+  // Saved before tokens and ids were split: the id was the token
+  const seats = r.seats.map(s => ({ token: s.token ?? s.id ?? '', id: s.id ?? '', name: s.name ?? '' }));
+  return seats.every(s => s.token && s.name) ? { code: r.code, seats } : null;
 };
 
 interface SeatConn {
+  /** Public player id ('' until the server answered the first join) */
   id: string;
+  token: string;
   name: string;
   socket: GameSocket;
   /** Joined at least once: rejoin on every reconnect */
@@ -122,12 +137,13 @@ class RoomClient {
 
   async create(name: string): Promise<Res> {
     this.reset();
-    const conn = this.connect(newId(), name);
-    const res = await emitAck<{ code: string; sessionId: string }>(conn.socket, 'room:create', { name, avatar: savedAvatar() ?? undefined });
+    const conn = this.connect({ token: newToken(), id: '', name });
+    const res = await emitAck<{ code: string; playerId: string }>(conn.socket, 'room:create', { name, avatar: savedAvatar() ?? undefined });
     if (!res.ok) {
       this.reset();
       return res;
     }
+    conn.id = res.playerId;
     conn.joined = true;
     this.code = res.code;
     this.persist(res.code);
@@ -139,10 +155,10 @@ class RoomClient {
     const saved = lastRoom();
     const sameRoom = saved?.code === code.toUpperCase();
     this.reset();
-    // Same room as last time: keep our seat ids so we land in our seats again
-    const seats = sameRoom ? saved!.seats : [{ id: newId(), name }];
+    // Same room as last time: keep our seat tokens so we land in our seats again
+    const seats: SavedSeat[] = sameRoom ? saved!.seats : [{ token: newToken(), id: '', name }];
     if (sameRoom) seats[0] = { ...seats[0], name };
-    const main = this.connect(seats[0].id, seats[0].name);
+    const main = this.connect(seats[0]);
     const res = await this.joinSeat(main, code);
     if (!res.ok) {
       this.reset();
@@ -152,17 +168,17 @@ class RoomClient {
     this.update({ mode: 'player', exitReason: null });
     // Back into the seats of everyone else on this device. Their join is answered before the
     // room state arrives, so this must not depend on snapshot.room.
-    const others = await Promise.all(seats.slice(1).map(s => this.addLocal(s.name, s.id, false)));
+    const others = await Promise.all(seats.slice(1).map(s => this.addLocal(s.name, s, false)));
     others.forEach((r, i) => { if (!r.ok) this.log('room', `could not restore ${seats[i + 1].name}: ${r.code}`); });
     this.persist(res.code);
     return res;
   }
 
   /** Another person playing on this device */
-  async addLocal(name: string, id = newId(), persist = true): Promise<Res> {
+  async addLocal(name: string, saved?: SavedSeat, persist = true): Promise<Res> {
     const code = this.code;
     if (!code) return { ok: false, code: 'not_in_room' };
-    const conn = this.connect(id, name);
+    const conn = this.connect(saved ?? { token: newToken(), id: '', name });
     const res = await this.joinSeat(conn, code);
     if (!res.ok) {
       this.drop(conn);
@@ -257,7 +273,7 @@ class RoomClient {
 
   async observe(code: string): Promise<Res> {
     this.reset();
-    const socket: GameSocket = io({ auth: { sessionId: newId() }, autoConnect: false, transports: ['websocket', 'polling'] });
+    const socket: GameSocket = io({ auth: { sessionId: newToken() }, autoConnect: false, transports: ['websocket', 'polling'] });
     this.tvSocket = socket;
     this.listen(socket, null);
     const observe = () => emitAck(socket, 'room:observe', { code });
@@ -274,9 +290,9 @@ class RoomClient {
 
   // ── Internals ────────────────────────────────────────────────────────────
 
-  private connect(id: string, name: string): SeatConn {
-    const socket: GameSocket = io({ auth: { sessionId: id }, autoConnect: false, transports: ['websocket', 'polling'] });
-    const conn: SeatConn = { id, name, socket, joined: false };
+  private connect(seat: SavedSeat): SeatConn {
+    const socket: GameSocket = io({ auth: { sessionId: seat.token }, autoConnect: false, transports: ['websocket', 'polling'] });
+    const conn: SeatConn = { ...seat, socket, joined: false };
     this.conns.push(conn);
     this.listen(socket, conn);
     socket.on('connect', () => {
@@ -287,14 +303,15 @@ class RoomClient {
     return conn;
   }
 
-  private async joinSeat(conn: SeatConn, code: string): Promise<Res<{ code: string; sessionId: string }>> {
-    const res = await emitAck<{ code: string; sessionId: string }>(conn.socket, 'room:join', { code, name: conn.name, avatar: conn === this.conns[0] ? savedAvatar() ?? undefined : undefined });
+  private async joinSeat(conn: SeatConn, code: string): Promise<Res<{ code: string; playerId: string }>> {
+    const res = await emitAck<{ code: string; playerId: string }>(conn.socket, 'room:join', { code, name: conn.name, avatar: conn === this.conns[0] ? savedAvatar() ?? undefined : undefined });
     if (res.ok) {
       conn.joined = true;
-      if (res.sessionId !== conn.id) {
-        // Took over the seat of an offline namesake: that is our identity now
-        conn.id = res.sessionId;
-        conn.socket.auth = { sessionId: res.sessionId };
+      if (res.playerId !== conn.id) {
+        // First join, or took over the seat of a namesake: that is our player now
+        if (conn.id) this.views.delete(conn.id);
+        conn.id = res.playerId;
+        if (this.code) this.persist(this.code);
       }
     } else if (conn === this.conns[0] && res.code === 'room_not_found' && conn.joined) {
       this.exit('room_not_found');
@@ -360,7 +377,7 @@ class RoomClient {
 
   private persist(code: string): void {
     if (!code || this.conns.length === 0) return;
-    save(LAST_ROOM_KEY, { code, seats: this.conns.map(c => ({ id: c.id, name: c.name })) } satisfies SavedRoom);
+    save(LAST_ROOM_KEY, { code, seats: this.conns.map(c => ({ token: c.token, id: c.id, name: c.name })) } satisfies SavedRoom);
     saveName(this.conns[0].name);
   }
 }

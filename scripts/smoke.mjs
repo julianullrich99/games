@@ -7,15 +7,20 @@ const URL = process.argv[2] ?? 'http://localhost:3000';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fail = msg => { console.error('FAIL:', msg); process.exit(1); };
 
-function client(label) {
-  const id = randomUUID();
+function client(label, id = randomUUID()) {
   const s = io(URL, { auth: { sessionId: id }, transports: ['websocket'], forceNew: true });
-  const c = { id, label, s, room: null, view: null, cues: [], kicked: false };
+  const c = { id: null, token: id, label, s, room: null, view: null, cues: [], kicked: false };
   s.on('room:state', r => { c.room = r; });
   s.on('game:view', v => { c.view = v; });
   s.on('game:cue', cue => c.cues.push(cue.kind));
   s.on('room:kicked', () => { c.kicked = true; });
-  c.ask = (ev, payload) => new Promise(res => payload === undefined ? s.emit(ev, res) : s.emit(ev, payload, res));
+  const send = (ev, payload) => new Promise(res => (payload === undefined ? s.emit(ev, res) : s.emit(ev, payload, res)));
+  // The server answers create/join with our public player id (the token stays secret)
+  c.ask = async (ev, payload) => {
+    const res = await send(ev, payload);
+    if ((ev === 'room:create' || ev === 'room:join') && res?.ok) c.id = res.playerId;
+    return res;
+  };
   return c;
 }
 const ok = (res, what) => { if (!res?.ok) fail(`${what}: ${JSON.stringify(res)}`); return res; };
@@ -80,9 +85,19 @@ if (!opa.kicked || anna.room.players.length !== 2) fail('kick');
 ben.s.close();
 await sleep(200);
 if (anna.room.players.find(p => p.name === 'Ben').online) fail('ben should be offline');
+if (ben.id === ben.token) fail('public id must not be the session token');
 const ben2 = client('ben2');
-const back = ok(await ben2.ask('room:join', { code, name: 'Ben' }), 'takeover');
-if (back.sessionId !== ben.id) fail('takeover should return old session id');
+const early = await ben2.ask('room:join', { code, name: 'Ben' });
+if (early.ok || early.code !== 'name_just_left') fail(`takeover right away must wait a minute: ${JSON.stringify(early)}`);
+// Ben's public id is no key to his seat
+const spoof = client('spoof', ben.id);
+const spoofed = ok(await spoof.ask('room:join', { code, name: 'Mallory' }), 'spoof joins as a new player');
+if (spoofed.playerId === ben.id) fail('public id must not open the seat');
+spoof.s.emit('room:leave');
+// His own token brings him back
+const benBack = client('ben', ben.token);
+const back = ok(await benBack.ask('room:join', { code, name: 'Ben' }), 'ben back');
+if (back.playerId !== ben.id) fail('ben should get his seat back');
 
 // Timeout path: nobody answers within answerSeconds
 ok(await anna.ask('game:config', { config: { rounds: 3, answerSeconds: 10 } }), 'config');
@@ -91,6 +106,6 @@ console.log('waiting for the 10s timeout …');
 await sleep(10_500);
 if (tv.view.view.phase !== 'reveal') fail('timeout should reveal');
 console.log('timeout → reveal ok, code', code);
-for (const c of [anna, ben2, opa, tv]) c.s.close();
+for (const c of [anna, ben2, benBack, spoof, opa, tv]) c.s.close();
 console.log('SMOKE OK');
 process.exit(0);

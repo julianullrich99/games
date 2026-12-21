@@ -103,6 +103,8 @@ export function TvScreen({ code }: { code: string }) {
                 audio={gameAudio}
                 log={roomClient.log}
                 send={async () => null}
+                otherSeats={[]}
+                sendAs={async () => null}
                 admin={false}
                 request={async req => {
                   const res = await roomClient.settingsRequest(req);

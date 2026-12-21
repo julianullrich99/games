@@ -12,8 +12,8 @@ For now it's for me and my family, so keep it simple. It might become open sourc
 | Plugin boundary | A typed `GamePlugin` contract. State, actions and views are all serialisable JSON. | A game can move into a worker or its own container later without changing the contract. Restart handoff works for every game without extra code. |
 | "Offline" | Players are in the same room, with every device connected to the server: phones, a TV, or one shared phone. | There's no no-internet or single-device mode. Engines run only on the server. |
 | Stack | The same as hitster-online: TypeScript, Express, Socket.io v4, React 18, Vite, Tailwind, Vitest, Playwright, npm workspaces. | Hitster code moves over with little rewriting. |
-| Persistence | In memory, plus the restart handoff file. No database. | Same as hitster-online. Leaderboards or history may come later. |
-| Accounts | None. Identity is a sessionId plus a name, unique within a room. | Same as hitster-online. |
+| Persistence | In memory, plus a state file (`HANDOFF_FILE`) written about a second after every change. No database. | Survives deploys and crashes (`kill -9` included) without running a database. Leaderboards or history may come later. |
+| Accounts | None. Identity is a secret session token per seat plus a name, unique within a room. | Enough for family play; nothing to sign up for. |
 
 ## Repo layout
 
@@ -28,7 +28,8 @@ games/
     server/    rules (GamePlugin) + server-only data
     client/    Game, Tv, Settings components + messages
     shared/    state / action / view / config types
-  hitster/     (step 3)
+  hitster/     Hitster (Apache-2.0, see its NOTICE)
+  spruchreif/  show game: Herdentrieb, Punchline-Duell, Bluff-Quiz, "Wer würde am ehesten …?"
 docs/
 ```
 
@@ -39,7 +40,8 @@ Games are registered in `platform/server/src/games.ts` and `platform/client/src/
 These are taken from hitster-online, where they currently live mixed in with Hitster code:
 
 - **Rooms**: room code, admins (whoever opens the room is the first one; admins can name more admins, and the last admin can't step down), the game an admin picks in the lobby (none at first) and its config, status (`lobby → playing → ended`), and deleting a room once everyone is offline (`EMPTY_ROOM_TTL`).
-- **Identity**: a sessionId plus a unique name. Joining with an offline player's name takes over that seat, and the entry page offers a quick rejoin.
+- **Identity**: each seat on a device has a secret session token (socket auth `sessionId`, kept in localStorage). The server stores only its sha256 and gives the seat a separate random public player id; that id is what rooms, games and other devices see, and it opens nothing. Joining with the name of a player who has been offline for at least a minute (`TAKEOVER_AFTER_MS`) takes over that seat and binds it to the new token; the old device loses it. The entry page offers a quick rejoin.
+- **Flood limits** (`server/limits.ts`): 64 KB per packet, a token bucket per socket (burst 40, 15 events/s), 80 sockets and 15 new rooms per 10 minutes per IP (first `X-Forwarded-For` entry, which Traefik sets), at most 300 rooms.
 - **Presence**: connected/offline status. A game is told when a player goes offline, comes back or leaves (`onPlayerChange`) and decides what that means, for example Hitster skipping that player's turn after 15s.
 - **Kick, leave and spectators**: someone who joins mid-game watches until the next game.
 - **Open rooms** on the start page (`GET /api/rooms`, rooms where someone is online): tap one to join.
@@ -48,7 +50,7 @@ These are taken from hitster-online, where they currently live mixed in with Hit
 - **TV observer**: `/?tv=CODE`, with no seat. It gets the `'tv'` view and the join QR code.
 - **Timers**: games ask for them through the context and the platform runs them. That way timers survive the handoff.
 - **Synced cues**: `playAt` / `serverNow` scheduling for audio or other cues that every device has to hit at the same moment.
-- **Restart handoff**: on SIGTERM, room state and pending timers are written to `HANDOFF_FILE` and picked up again on start.
+- **State file**: room state, pending timers and game runtime data are written atomically to `HANDOFF_FILE` at most once a second after changes, every minute, and on SIGTERM; the server picks them up on start. Empty rooms keep their expiry clock across restarts. The file holds token hashes and game secrets (mode 600).
 - **Audio**: one shared `<audio>` element and AudioContext per device, unlocked on the first tap (iOS), plus a per-device mute (🔊 in the header and on the TV). Games get `audio.play(url, { delayMs })` (pass a cue's delay to stay in sync) and `audio.effect('chime' | 'success' | 'fail' | 'tick' | 'fanfare')`.
 - **i18n** (DE by default, plus EN), header, language switcher, and the `[ROOM] area: message` logging. Games get `log(area, message)`, which goes from the browser into the server log (buffered while offline).
 
@@ -93,6 +95,7 @@ hitster-online keeps running at hitster.julianullrich.de until the platform vers
    Platform: generated background music (`platform/client/src/music.ts`) that steps back while a game plays audio; auto = TV, phones only without TV.
 4. **Switch over**: a new compose stack in `~/docker/`, behind the same Traefik `gate`/`fail2ban` middlewares. `hitster.julianullrich.de` either points at the new container or redirects to it.
 5. **Next games.**
+   - ✅ **Spruchreif** (2026-12-18): `games/spruchreif`, a show game for 3–12 players. Rules in `server/engine.ts` (phases via `ctx.schedule`, early advance, host next / +30 s / pause), anonymous views until the reveal (`server/view.ts`), prompt packs as JSON in `packs/` (no repeats per room, also across "play again"; 18+ packs need a confirmation). Music and sounds are synthesized in WebAudio (`client/sound.ts`), so they can be swapped for produced files later; the game takes over the platform's background music via `GameAudio.ownMusic`. Plays on the TV, or in phones-only mode on one host phone. A moderator (dry, slightly bored showmaster) reads prompts and comments on results: Claude writes the comments (`server/ai.ts`), a speech server speaks them (`server/voice.ts`: OpenAI-style API such as Chatterbox on a GPU server, Piper from `deploy/piper` as CPU fallback; clips are cached in the state folder and served from `/api/games/spruchreif/voice/<hash>`). Lines come back as `narrate` system actions and only play while their moment lasts. Claude also acts as the herd jury (merges answers that mean the same, the plain grouping counts after 8 s) and writes stand-in lies for the bluff quiz. Everything is optional: without keys the show runs with fixed rules and no voice. `GameHttpResponse.send()` serves raw bytes for this.
 
 ## Open source later
 

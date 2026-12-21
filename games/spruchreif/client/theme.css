@@ -1,0 +1,82 @@
+/* Spruchreif · 70s TV show: espresso, orange, mustard, teal */
+@import '@fontsource/shrikhand/400.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+.sr {
+  --bg: #23140f;
+  --surface: #33201a;
+  --surface-2: #422a21;
+  --line: #5a3a2e;
+  --fg: #fff3e0;
+  --muted: #cdb8a6;
+  --orange: #ff7a2f;
+  --mustard: #f6c445;
+  --teal: #2ec4b6;
+  --red: #ef5b4c;
+  color: var(--fg);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.sr-display { font-family: 'Shrikhand', 'Inter', serif; font-weight: 400; letter-spacing: 0.01em; }
+.sr-muted { color: var(--muted); }
+.sr-orange { color: var(--orange); }
+.sr-mustard { color: var(--mustard); }
+.sr-teal { color: var(--teal); }
+.sr-card { background: var(--surface); border-radius: 22px; }
+.sr-card-2 { background: var(--surface-2); border-radius: 16px; }
+
+/* Sunburst stage behind prompts */
+.sr-stage {
+  position: relative; overflow: hidden; border-radius: 28px;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 120%, rgba(255, 122, 47, 0.10) 0deg 8deg, transparent 8deg 16deg),
+    linear-gradient(180deg, #3b2217, #2a1811);
+  box-shadow: inset 0 0 0 3px rgba(246, 196, 69, 0.25);
+}
+/* Stripes like an old TV show logo */
+.sr-stripes { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--red) 0 25%, var(--orange) 25% 50%, var(--mustard) 50% 75%, var(--teal) 75%); }
+
+.sr-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 17px;
+  transition: transform 0.08s ease, opacity 0.15s ease;
+}
+.sr-btn:active:not(:disabled) { transform: scale(0.97); }
+.sr-btn:disabled { opacity: 0.45; }
+.sr-btn-primary { background: var(--orange); color: #2a1206; box-shadow: 0 4px 0 #b4501a; }
+.sr-btn-secondary { background: var(--surface-2); color: var(--fg); }
+.sr-btn-small { min-height: 40px; padding: 0 14px; font-size: 14px; }
+
+.sr-input {
+  width: 100%; border-radius: 16px; padding: 14px 16px; font-size: 18px; outline: none;
+  background: var(--surface-2); color: var(--fg); border: 2px solid transparent;
+}
+.sr-input:focus { border-color: var(--mustard); }
+
+.sr-option {
+  width: 100%; text-align: left; border-radius: 18px; padding: 14px 16px; min-height: 56px;
+  background: var(--surface-2); font-weight: 600; font-size: 17px; border: 2px solid transparent;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.sr-option:active:not(:disabled) { transform: scale(0.98); }
+.sr-option.chosen { border-color: var(--mustard); background: rgba(246, 196, 69, 0.16); }
+.sr-option:disabled { opacity: 0.55; }
+
+.sr-bar-track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.sr-bar-fill { height: 100%; border-radius: 4px; background: var(--mustard); transition: width 0.25s linear; }
+.sr-bar-fill.urgent { background: var(--red); }
+
+.sr-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; background: var(--surface-2); }
+
+@keyframes sr-pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes sr-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sr-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sr-wobble { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+.sr-pop { animation: sr-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.sr-rise { animation: sr-rise 0.4s ease-out both; }
+.sr-grow { transform-origin: left; animation: sr-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sr-wobble { animation: sr-wobble 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-pop, .sr-rise, .sr-grow, .sr-wobble { animation: none; }
+}

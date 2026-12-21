@@ -579,6 +579,7 @@ export function createRules(services: Services) {
     const mode = state.config.mode;
     const right = titleMatches(title, card.title) && artistMatches(artist, card.artist) && (mode !== 'expert' || year === card.releaseYear);
     ctx.log('turn', `${nameOf(state, by)} guesses "${title}" – ${artist}${year ? ` (${year})` : ''} → ${right ? 'right' : 'wrong'}`);
+    ctx.cue(right ? 'named' : 'named_wrong');
     if (!right) {
       addLog(state, { event: 'named', who: nameOf(state, by), result: 'wrong' });
       return;

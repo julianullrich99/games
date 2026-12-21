@@ -10,11 +10,17 @@ const fail = msg => { console.error('FAIL:', msg); process.exit(1); };
 function client(label) {
   const id = randomUUID();
   const s = io(URL, { auth: { sessionId: id }, transports: ['websocket'], forceNew: true });
-  const c = { id, label, s, room: null, view: null, cues: [] };
+  const c = { id: null, token: id, label, s, room: null, view: null, cues: [] };
   s.on('room:state', r => { c.room = r; });
   s.on('game:view', v => { c.view = v; });
   s.on('game:cue', cue => c.cues.push(cue.kind));
-  c.ask = (ev, payload) => new Promise(res => payload === undefined ? s.emit(ev, res) : s.emit(ev, payload, res));
+  const send = (ev, payload) => new Promise(res => (payload === undefined ? s.emit(ev, res) : s.emit(ev, payload, res)));
+  // The server answers create/join with our public player id (the token stays secret)
+  c.ask = async (ev, payload) => {
+    const res = await send(ev, payload);
+    if ((ev === 'room:create' || ev === 'room:join') && res?.ok) c.id = res.playerId;
+    return res;
+  };
   return c;
 }
 const ok = (res, what) => { if (!res?.ok) fail(`${what}: ${JSON.stringify(res)}`); return res; };
@@ -62,7 +68,7 @@ for (let turnNo = 1; turnNo <= 12 && !tv.view.view.over; turnNo++) {
     const ch = await other.ask('game:action', { action: { type: 'challenge' } });
     if (!ch.ok) console.log('  challenge refused:', ch.code);
   }
-  await until(() => tv.view.view.turn.phase === 'flip', 'flip', 6000);
+  await until(() => tv.view.view.turn.phase === 'flip', 'flip', 12000); // challenge window is 8 s
   const r = tv.view.view.turn;
   console.log(`turn ${turnNo}: ${active.label} "${r.card.title}" (${r.card.releaseYear}) → ${r.result.kept ? 'KEPT' : 'lost'}${r.result.stole.length ? ' stolen' : ''}${r.result.lostCoin.length ? ' challenger -1' : ''} | audio ${r.streamUrl === undefined ? '(hidden at flip)' : ''}`);
   if (tv.view.view.over) break;

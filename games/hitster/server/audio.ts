@@ -155,7 +155,9 @@ export async function handle(req: AudioRequest, room: string, player: PlayerId |
     case 'audio_devices': {
       manage();
       try {
-        return await connect.listDevices(room) satisfies SpotifyDevice[];
+        const devices = await connect.listDevices(room) satisfies SpotifyDevice[];
+        log(room, 'audio', `devices: ${devices.map(d => `${d.name} (${d.type}${d.isActive ? ', active' : ''})`).join(', ') || 'none'}`);
+        return devices;
       } catch (err) {
         throw new GameError('hitster.spotify_failed', { reason: err instanceof Error ? err.message : String(err) });
       }

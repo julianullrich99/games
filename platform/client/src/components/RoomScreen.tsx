@@ -44,12 +44,13 @@ export function RoomScreen() {
           <div className="font-mono text-xs tracking-widest text-white/50">{room.code}</div>
         </div>
         {isAdmin && room.status !== 'lobby' && (
-          <button className="btn-ghost btn-small" onClick={toLobby}>{t('back_to_lobby')}</button>
+          <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={toLobby}>{t('back_to_lobby')}</button>
         )}
         <MusicToggle room={room} isAdmin={isAdmin} />
         <MuteToggle />
-        <LanguageSwitcher />
-        <button className="btn-ghost btn-small" onClick={leave}>{t('leave')}</button>
+        {/* In a game the header gets crowded on small phones; the language is picked in the lobby */}
+        <div className={room.status !== 'lobby' ? 'hidden shrink-0 sm:block' : 'shrink-0'}><LanguageSwitcher /></div>
+        <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={leave}>{t('leave')}</button>
       </header>
 
       {!snap.connected && (
@@ -90,6 +91,8 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
   const game = room.gameId ? clientGame(room.gameId) : undefined;
   const gt = room.gameId ? gameT(room.gameId) : null;
   const listing = useGameListings().find(g => g.id === room.gameId);
+  /** The server would refuse the start: say so at the button, not only at the top */
+  const tooFew = !!listing && room.players.length < listing.minPlayers;
 
   const addLocal = async (e: FormEvent) => {
     e.preventDefault();
@@ -189,10 +192,12 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
 
       {listing?.teams && <Teams room={room} seats={seats} check={check} />}
 
+      {isAdmin && tooFew && <p className="text-center text-sm text-white/60">{t('too_few_players', { min: listing!.minPlayers })}</p>}
+      {isAdmin && error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
       {isAdmin ? (
         <button
           className="btn-primary py-4 text-lg"
-          disabled={!room.gameId || starting}
+          disabled={!room.gameId || starting || tooFew}
           onClick={() => {
             setStarting(true);
             void roomClient.start().then(res => { setStarting(false); check(res); });
@@ -393,6 +398,14 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
     },
     send: async action => {
       const res = await roomClient.action(seat.id, action);
+      return res.ok ? null : tError(res.code, res.params);
+    },
+    otherSeats: seats
+      .filter(s => s.id !== seat.id && room.players.some(p => p.id === s.id && !p.spectator))
+      .map(s => ({ id: s.id, name: s.name })),
+    sendAs: async (id, action) => {
+      if (!seats.some(s => s.id === id)) return tError('not_allowed');
+      const res = await roomClient.action(id, action);
       return res.ok ? null : tError(res.code, res.params);
     },
   };

@@ -8,6 +8,7 @@ function ctx(now = 0) {
   const cancelled: string[] = [];
   const c: GameContext<EstimateAction> = {
     room: 'TEST',
+    admins: [],
     now,
     random: () => 0.5,
     schedule: id => scheduled.push(id),

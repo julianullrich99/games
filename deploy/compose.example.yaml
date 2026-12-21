@@ -5,13 +5,20 @@ services:
     image: games:local
     container_name: games
     restart: always
-    networks: [traefik]
+    networks: [traefik, internal]
     environment:
       - HANDOFF_FILE=/app/state/handoff.json
       - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID}
       - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
       - SPOTIFY_MARKET=${SPOTIFY_MARKET:-DE}
       - MUSICBRAINZ_CONTACT=${MUSICBRAINZ_CONTACT}
+      # Spruchreif: Claude (moderator lines, herd jury, stand-in lies) and the moderator's voice
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - TTS_URL=${TTS_URL}
+      - TTS_KEY=${TTS_KEY}
+      - TTS_VOICE=${TTS_VOICE}
+      - TTS_OPTIONS=${TTS_OPTIONS}
+      - TTS_FALLBACK_URL=http://tts:5000
     volumes:
       - ./state:/app/state
     labels:
@@ -20,6 +27,14 @@ services:
       - traefik.http.routers.${ROUTER_NAME}.rule=Host(`${DOMAIN}`)
       - traefik.http.routers.${ROUTER_NAME}.tls.certresolver=letsencrypt
       - traefik.http.services.${ROUTER_NAME}.loadbalancer.server.port=8080
+  # Speech on the CPU (Piper) as fallback for the moderator; reachable only from the games container
+  tts:
+    build: ./src/deploy/piper
+    image: games-tts:local
+    container_name: games-tts
+    restart: always
+    networks: [internal]
 networks:
   traefik:
     external: true
+  internal: {}

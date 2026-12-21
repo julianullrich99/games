@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Card } from '../shared/types';
+import { CHALLENGE_MS, type Card } from '../shared/types';
 import {
   EndScreen,
   IconSpeaker,
@@ -82,8 +82,11 @@ export default function Tv(props: Props) {
 
   const owner = view.entities.find(e => e.id === turn.entityId);
   const left = secondsUntil(turn.deadline, now);
-  const ring = turn.deadline && view.config.turnSeconds ? (turn.deadline - now) / (view.config.turnSeconds * 1000) : null;
-  const challengeLeft = turn.challengeEnds ? Math.max(0, (turn.challengeEnds - now) / 1000) : 0;
+  const challengeLeft = turn.phase === 'challenge' ? secondsUntil(turn.challengeEnds, now) : 0;
+  const ring = turn.phase === 'place' && turn.deadline && view.config.turnSeconds
+    ? (turn.deadline - now) / (view.config.turnSeconds * 1000)
+    : turn.phase === 'challenge' && turn.challengeEnds ? (turn.challengeEnds - now) / CHALLENGE_MS : null;
+  const ringLabel = turn.phase === 'place' && view.config.turnSeconds !== null && turn.deadline ? String(left) : turn.phase === 'challenge' ? String(challengeLeft) : '?';
   const last = view.log[view.log.length - 1];
 
   return (
@@ -101,18 +104,17 @@ export default function Tv(props: Props) {
         <RevealPanel view={view} players={players} t={t} now={now} big />
       ) : (
         <div className="flex items-center justify-center gap-10 rounded-3xl p-8 hx-surface">
-          <Record size={180} spinning={isPlaying(view, now, audio.muted())} ring={turn.phase === 'place' ? ring : null} />
+          <Record size={180} spinning={isPlaying(view, now, audio.muted())} ring={ring} label={ringLabel} />
           <div className="flex flex-col gap-2">
             <div className="hx-display text-6xl">
               {turn.phase === 'waiting'
                 ? t('waiting_offline', { name: nameOf(view, players, turn.activeId, t), s: left })
                 : turnTitle(view, players, null, t)}
             </div>
-            {turn.phase === 'place' && view.config.turnSeconds !== null && <div className="hx-display text-5xl tabular-nums hx-pink">{left} s</div>}
             {turn.speaker && <div className="flex items-center gap-2 text-xl hx-muted"><IconSpeaker size={22} /> {t('playing_on', { device: turn.speaker })}</div>}
             {turn.phase === 'challenge' && (
               <div className="text-2xl hx-muted">
-                {t('is_wrong', { name: nameOf(view, players, turn.activeId, t) })} <span className="tabular-nums hx-pink">{challengeLeft.toFixed(1)} s</span>
+                {t('is_wrong', { name: nameOf(view, players, turn.activeId, t) })}
               </div>
             )}
             {turn.challengers.length > 0 && (
