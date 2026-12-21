@@ -9,6 +9,10 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=8080 CLIENT_DIST=/app/client
 COPY --from=build /app/platform/server/dist/index.js ./server.js
 COPY --from=build /app/platform/client/dist ./client
+# Spruchreif's moderator: pre-made voice clips (found relative to the working directory)
+COPY --from=build /app/games/spruchreif/voice ./games/spruchreif/voice
+# ... and its show music: pre-rendered loops (scripts/music)
+COPY --from=build /app/games/spruchreif/music ./games/spruchreif/music
 RUN mkdir -p /app/state && chown node:node /app/state
 USER node
 EXPOSE 8080

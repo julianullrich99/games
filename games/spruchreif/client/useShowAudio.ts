@@ -92,10 +92,12 @@ export function useShowAudio(props: Props, role: 'tv' | 'phone'): ShowSound {
 
   // The moderator: clips the server announces as 'say' cues
   useEffect(() => props.onCue((cue, delayMs) => {
+    // The host skipped ahead: the moderator stops mid-sentence
+    if (cue.kind === 'hush') { sound.hush(); return; }
     if (cue.kind !== 'say') return;
     const { file, text, ms } = (cue.data ?? {}) as { file?: unknown; text?: unknown; ms?: unknown };
     const line = typeof text === 'string' ? text : '';
-    const played = typeof file === 'string' && /^[a-f0-9]{40}\.(wav|mp3)$/.test(file)
+    const played = typeof file === 'string' && /^[a-f0-9]{40}(-[a-f0-9]{10})?\.(wav|mp3)$/.test(file)
       && sound.say(`/api/games/spruchreif/voice/${file}`, delayMs, line);
     // No sound on this device: the subtitles still run on the clock
     if (!played && role === 'tv' && line) subtitles.push(line, delayMs, typeof ms === 'number' ? ms : 400 + line.length * 60);

@@ -71,7 +71,7 @@ export function TvScreen({ code }: { code: string }) {
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden px-8 pb-6 pt-5 text-xl">
-      <header className="mb-4 flex shrink-0 items-center gap-6">
+      <header className="tv-head mb-4 flex shrink-0 items-center gap-6">
         <div className="title-pop flex -rotate-2 items-center gap-4 text-5xl">{game && room.gameId && <GameIcon id={room.gameId} size={56} />}{game ? gt('name') : t('app_name')}</div>
         <div className="flex-1" />
         <div className="flex items-center gap-2">

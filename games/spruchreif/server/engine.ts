@@ -12,7 +12,6 @@ import {
   type HerdGroup,
   type MostLikelyData,
   type NarrationClip,
-  type NarrationLine,
   type Phase,
   type Prompt,
   type RoundType,
@@ -21,7 +20,34 @@ import {
   type SpruchState,
 } from '../shared/types';
 import type { ShowAi } from './ai';
-import { ROUND_INTRO, WELCOME_FALLBACK, nameList, spokenGap } from './lines';
+import {
+  AUTHORS,
+  BLUFF_PICK,
+  BLUFF_RESULT,
+  BLUFF_REVEAL,
+  DUEL_RESULT,
+  DUEL_WRITE,
+  EXPLAIN,
+  FINALE,
+  HERD_RESULT,
+  MOST_LIKELY_RESULT,
+  MULTIPLIER,
+  ROUND_ANNOUNCE,
+  TIME_UP,
+  VOTE_CALL,
+  WELCOME,
+  WHO_WROTE,
+  spokenPrompt,
+  type Line,
+  NEXT_QUESTION,
+  HERD_GO,
+  BLUFF_GO,
+  MOST_LIKELY_GO,
+  ALL_DONE,
+  ROUND_END,
+  LAST_ROUND,
+} from './lines';
+import type { Voice } from './voice';
 import { cleanText, normalize, sameAnswer, tooCloseToTruth } from './text';
 
 export type Ctx = GameContext<SpruchAction>;
@@ -34,11 +60,11 @@ const JUDGE = 'judge';
 
 export interface ShowServices {
   ai: Pick<ShowAi, 'groupHerd' | 'decoys'> | null;
-  /** Turn a line into a playable clip (the AI writes comments, a TTS engine speaks) */
-  narrate: ((line: NarrationLine, adult: boolean) => Promise<NarrationClip>) | null;
+  /** The moderator's pre-made clips (null: the moderator is silent) */
+  voice: Pick<Voice, 'clip'> | null;
 }
 
-let services: ShowServices = { ai: null, narrate: null };
+let services: ShowServices = { ai: null, voice: null };
 
 export function setServices(next: ShowServices): void {
   services = next;
@@ -115,7 +141,6 @@ const multiplier = (state: SpruchState) => state.rounds[state.round]?.multiplier
 const pts = (state: SpruchState, base: number) => Math.round(base * multiplier(state));
 const scaled = (state: SpruchState, ms: number) => Math.round(ms * state.config.timerScale);
 const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)];
-const narratorOn = (state: SpruchState) => state.config.narrator && services.narrate !== null;
 
 // ── Moderator ───────────────────────────────────────────────────────────────
 
@@ -131,23 +156,31 @@ function keyOf(state: SpruchState, phase: Phase = state.phase, of?: string): str
 }
 
 /**
- * Have the moderator say something. Speaking takes a moment (AI text, then speech), so the clip
- * comes back as a 'narrate' action and plays only if the show is still at one of `at`
- * (default: now). `hold`: it may arrive early and waits for the first of `at`.
+ * Have the moderator say a line (a pack prompt or one of lines.ts). Clips are made ahead of time,
+ * so it plays right away; lines queue up behind one another and the phase lasts until they are
+ * over. A text without a clip stays silent.
  */
-/**
- * `hold`: it may come early and waits for the first of `at`.
- * `fit`: the phase was started long enough to wait for this line; once it is there, the phase
- * lasts as long as the line (or ends right away without one).
- */
-function say(state: SpruchState, ctx: Ctx, line: NarrationLine, opts: { at?: string[]; hold?: boolean; fit?: boolean } = {}): void {
-  const narrate = services.narrate;
-  if (!state.config.narrator || !narrate) return;
-  const adult = state.config.adult;
-  const at = opts.at ?? [keyOf(state)];
-  const hold = opts.hold === true;
-  const fit = opts.fit === true;
-  ctx.run(() => narrate(line, adult), res => ({ type: 'narrate', at, hold, fit, clip: res instanceof Error ? null : res }));
+function say(state: SpruchState, ctx: Ctx, line: Line | string): void {
+  const voice = services.voice;
+  if (!state.config.narrator || !voice) return;
+  const text = typeof line === 'string' ? line : line.text;
+  const clip = voice.clip(text);
+  if (!clip) {
+    ctx.log('moderator', `no clip for: ${shortText(text)}`);
+    return;
+  }
+  speak(state, ctx, clip, false);
+}
+
+/** One of a few variants, never one said lately (no line twice in a row) */
+function sayOne(state: SpruchState, ctx: Ctx, pool: Line[]): void {
+  const recent = state.recentLines ?? [];
+  const fresh = pool.filter(l => !recent.includes(l.text));
+  // All said lately: anything but the latest of them
+  const notLast = pool.filter(l => !recent.slice(-pool.length + 1).includes(l.text));
+  const line = pick(fresh.length ? fresh : notLast.length ? notLast : pool, ctx.random);
+  state.recentLines = [...recent, line.text].slice(-40);
+  say(state, ctx, line);
 }
 
 const shortText = (text: string) => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
@@ -166,10 +199,12 @@ function speak(state: SpruchState, ctx: Ctx, clip: NarrationClip, fit: boolean):
     ctx.log('moderator', `paused, skipped: ${shortText(clip.text)}`);
     return;
   }
-  ctx.cue('say', 0, clip);
+  // Lines queue up: this one starts when the one before has ended (the TV plays it then, so a
+  // long queue isn't mistaken for a late line)
+  const start = Math.max(ctx.now, state.talkUntil ?? 0);
+  ctx.cue('say', start - ctx.now, clip);
   ctx.log('moderator', `says: ${shortText(clip.text)}`);
-  // Lines queue up on the TV: this one starts when the one before has ended
-  const until = Math.max(ctx.now, state.talkUntil ?? 0) + clip.ms + 600;
+  const until = start + clip.ms + 600;
   state.talkUntil = until;
   if (state.deadline === null) return;
   if (fit) setDeadline(state, ctx, until + 400);
@@ -230,6 +265,7 @@ function draw(state: SpruchState, type: RoundType, exclude: PlayerId[], ctx: Ctx
   }
   const prompt = { ...state.pool[type].shift()! };
   state.used.push(prompt.id);
+  prompt.spoken = spokenPrompt(type, prompt.text);
   if (prompt.text.includes('{player}')) {
     const base = state.players.map(p => p.id).filter(id => !exclude.includes(id));
     const connected = base.filter(id => state.offline[id] === undefined && !state.away.includes(id));
@@ -306,6 +342,8 @@ function checkEarly(state: SpruchState, ctx: Ctx): SpruchState {
   const done = new Set(doneList(state));
   if (exp.length === 0 || !exp.every(id => done.has(id))) return state;
   // Not before the moderator has finished reading out
+  if (state.deadline <= Math.max(ctx.now + MS.early, state.talkUntil ?? 0)) return state;
+  if (state.phase === 'input') sayOne(state, ctx, ALL_DONE);
   const end = Math.max(ctx.now + MS.early, state.talkUntil ?? 0);
   if (state.deadline <= end) return state;
   state.deadline = end;
@@ -360,20 +398,15 @@ function startRound(state: SpruchState, ctx: Ctx): SpruchState {
     return startRound(state, ctx);
   }
   ctx.log('round', `${state.round + 1}/${state.rounds.length}: ${r.type} ×${r.multiplier}, ${r.prompts} ${r.type === 'duel' ? 'pass(es)' : 'prompt(s)'}`);
-  const welcome = state.round === 0 && narratorOn(state);
-  setPhase(state, ctx, 'roundIntro', welcome ? MS.welcome : MS.roundIntro);
-  const intro = pick(ROUND_INTRO[r.type], ctx.random);
-  if (welcome) {
-    // One line, so the welcome can't arrive after the round's introduction
-    say(state, ctx, {
-      react: 'begruessung',
-      facts: { spieler: state.players.map(p => p.name), runden: state.rounds.map(x => x.type) },
-      fallback: pick(WELCOME_FALLBACK, ctx.random),
-      then: intro,
-    }, { fit: true });
-  } else {
-    say(state, ctx, { text: intro });
-  }
+  setPhase(state, ctx, 'roundIntro', MS.roundIntro);
+  // The phase lasts as long as the moderator talks: welcome, the round's name, how it works
+  if (state.round === 0) sayOne(state, ctx, WELCOME);
+  else sayOne(state, ctx, state.round === state.rounds.length - 1 ? LAST_ROUND : ROUND_END);
+  sayOne(state, ctx, ROUND_ANNOUNCE[r.type]);
+  const explained = state.rounds.slice(0, state.round).some(x => x.type === r.type);
+  if (!explained) say(state, ctx, EXPLAIN[r.type]);
+  const boost = MULTIPLIER[String(r.multiplier)];
+  if (boost) say(state, ctx, boost);
   return state;
 }
 
@@ -384,17 +417,21 @@ function startStep(state: SpruchState, ctx: Ctx): SpruchState {
   const prompt = draw(state, type, [], ctx);
   if (!prompt) return nextStep(state, ctx);
   ctx.log('prompt', `${type} ${state.step + 1}: ${prompt.text}`);
-  const reading = { at: [keyOf(state, 'intro'), keyOf(state, type === 'mostLikely' ? 'vote' : 'input')] };
+  const next = state.step > 0;
   if (type === 'herd') {
     state.data = { kind: 'herd', prompt, answers: {}, hidden: [], groups: [], points: {}, oddOneOut: null, judging: false };
     setPhase(state, ctx, 'intro', MS.herd.intro);
-    say(state, ctx, { text: prompt.text }, reading);
+    if (next) sayOne(state, ctx, NEXT_QUESTION);
+    say(state, ctx, prompt.spoken ?? prompt.text);
+    sayOne(state, ctx, HERD_GO);
     return state;
   }
   if (type === 'bluff') {
     state.data = { kind: 'bluff', prompt, lies: {}, options: [], votes: {}, laughs: {}, order: [], revealed: 0, points: {}, aiDecoys: [] };
     setPhase(state, ctx, 'intro', MS.bluff.intro);
-    say(state, ctx, { text: spokenGap(prompt.text) }, reading);
+    if (next) sayOne(state, ctx, NEXT_QUESTION);
+    say(state, ctx, prompt.spoken ?? prompt.text);
+    sayOne(state, ctx, BLUFF_GO);
     const ai = services.ai;
     if (ai && prompt.truth) {
       // Stand-ins for lies nobody writes; asked now so they are there when voting starts
@@ -405,7 +442,9 @@ function startStep(state: SpruchState, ctx: Ctx): SpruchState {
   }
   state.data = { kind: 'mostLikely', prompt, votes: {}, leaders: [], points: {} };
   setPhase(state, ctx, 'intro', MS.mostLikely.intro);
-  say(state, ctx, { text: `Wer würde am ehesten ${prompt.text}?` }, reading);
+  if (next) sayOne(state, ctx, NEXT_QUESTION);
+  say(state, ctx, prompt.spoken ?? prompt.text);
+  sayOne(state, ctx, MOST_LIKELY_GO);
   return state;
 }
 
@@ -422,14 +461,7 @@ function finish(state: SpruchState, ctx: Ctx): SpruchState {
   ctx.cue('over');
   const ranking = [...state.players].sort((a, b) => (state.scores[b.id] ?? 0) - (state.scores[a.id] ?? 0));
   ctx.log('game', `over: ${ranking.map(p => `${p.name}=${state.scores[p.id] ?? 0}`).join(' ')}`);
-  const winner = ranking[0];
-  if (winner) {
-    say(state, ctx, {
-      react: 'finale',
-      facts: { rangliste: ranking.map(p => ({ name: p.name, punkte: state.scores[p.id] ?? 0, titel: state.titles[p.id] ?? [] })) },
-      fallback: `${winner.name} gewinnt Spruchreif. Herzlichen Glückwunsch. Ich gehe jetzt nach Hause.`,
-    });
-  }
+  if (ranking.length) sayOne(state, ctx, FINALE);
   return state;
 }
 
@@ -439,6 +471,10 @@ function advance(state: SpruchState, ctx: Ctx): SpruchState {
   if (state.phase === 'roundIntro') return startStep(state, ctx);
   const d = state.data;
   if (!d) return nextStep(state, ctx);
+  if (state.phase === 'input') {
+    const done = new Set(doneList(state));
+    if (expected(state).some(id => !done.has(id))) sayOne(state, ctx, TIME_UP);
+  }
   switch (d.kind) {
     case 'herd': return advanceHerd(state, d, ctx);
     case 'duel': return advanceDuel(state, d, ctx);
@@ -521,17 +557,16 @@ function revealHerd(state: SpruchState, d: HerdData, ctx: Ctx): SpruchState {
   ctx.cancel(JUDGE);
   ctx.cue('reveal');
   const groups = [...d.groups].sort((x, y) => y.members.length - x.members.length);
-  if (groups.length) {
-    say(state, ctx, {
-      react: 'herde_aufgedeckt',
-      facts: {
-        frage: d.prompt.text,
-        gruppen: groups.map(g => ({ antwort: g.label, spieler: g.members.map(id => nameOf(state, id)) })),
-      },
-      fallback: groups[0].members.length > 1
-        ? `Die meisten sagen: ${groups[0].label}. Originell ist was anderes.`
-        : 'Jeder hat was anderes geschrieben. Eine Herde ist das nicht, das ist ein Sauhaufen.',
-    }, { at: [keyOf(state), keyOf(state, 'result')] });
+  if (groups.length) sayOne(state, ctx, groups[0].members.length > 1 ? HERD_RESULT.majority : HERD_RESULT.scattered);
+  // Runs on by itself: long enough for the groups to appear one by one (and for the moderator)
+  const ms = Math.max(MS.herd.reveal + groups.length * 500, (state.talkUntil ?? 0) - ctx.now);
+  state.seq += 1;
+  state.phaseMs = ms;
+  if (state.paused) {
+    state.paused.remaining = ms;
+  } else {
+    state.deadline = ctx.now + ms;
+    ctx.schedule(TIMER, ms, { type: 'tick', seq: state.seq });
   }
   return state;
 }
@@ -572,7 +607,9 @@ function startDuelPass(state: SpruchState, ctx: Ctx): SpruchState {
   }
   ctx.log('duel', `pass ${state.step + 1}: ${duels.map(x => `${nameOf(state, x.a)} vs ${nameOf(state, x.b)}`).join(', ')}`);
   state.data = { kind: 'duel', pass: state.step, duels, current: 0, whoWroteIt: [], whoIndex: 0, passPoints: {} };
-  return setPhase(state, ctx, 'intro', MS.duel.intro);
+  setPhase(state, ctx, 'intro', MS.duel.intro);
+  sayOne(state, ctx, DUEL_WRITE);
+  return state;
 }
 
 /** Points of a voted duel */
@@ -593,7 +630,11 @@ function duelStep(state: SpruchState, d: DuelData, from: number, ctx: Ctx): Spru
   if (i >= d.duels.length) return afterDuels(state, d, ctx);
   const duel = d.duels[i];
   if (duel.outcome === 'auto') return setPhase(state, ctx, 'result', MS.duel.result);
-  return setPhase(state, ctx, 'vote', scaled(state, MS.duel.vote));
+  setPhase(state, ctx, 'vote', scaled(state, MS.duel.vote));
+  // The prompt, then the call to vote (the answers are on the screen; they can't be voiced ahead)
+  say(state, ctx, duel.prompt.spoken ?? duel.prompt.text);
+  sayOne(state, ctx, VOTE_CALL);
+  return state;
 }
 
 function afterDuels(state: SpruchState, d: DuelData, ctx: Ctx): SpruchState {
@@ -618,10 +659,7 @@ function afterDuels(state: SpruchState, d: DuelData, ctx: Ctx): SpruchState {
 }
 
 function sayWhoWroteIt(state: SpruchState, d: DuelData, ctx: Ctx): void {
-  const item = d.whoWroteIt[d.whoIndex];
-  const duel = d.duels.find(x => x.id === item?.duelId);
-  const answer = duel?.answers[item.side];
-  if (answer) say(state, ctx, { text: `Wer hat das geschrieben? ${answer}` });
+  if (d.whoWroteIt[d.whoIndex]) sayOne(state, ctx, WHO_WROTE);
 }
 
 function advanceDuel(state: SpruchState, d: DuelData, ctx: Ctx): SpruchState {
@@ -642,11 +680,6 @@ function advanceDuel(state: SpruchState, d: DuelData, ctx: Ctx): SpruchState {
           award(state, d.passPoints, duel[side], p);
         }
       }
-      // All readings asked for now, each waits for its duel
-      d.duels.forEach((duel, i) => {
-        if (duel.outcome !== null) return;
-        say(state, ctx, { text: `${spokenGap(duel.prompt.text)} ... ${duel.answers.a} ... oder ... ${duel.answers.b}` }, { at: [keyOf(state, 'vote', String(i))], hold: true });
-      });
       return duelStep(state, d, 0, ctx);
     case 'vote': {
       const duel = d.duels[d.current];
@@ -661,26 +694,10 @@ function advanceDuel(state: SpruchState, d: DuelData, ctx: Ctx): SpruchState {
       }
       ctx.log('duel', `${duel.id}: ${duel.points.a}/${duel.points.b}${res.sweep ? ' sweep' : ''}`);
       ctx.cue('result');
-      setPhase(state, ctx, 'result', narratorOn(state) ? MS.duelTalk : MS.duel.result);
-      const count = (side: 'a' | 'b') => votes.filter(v => v === side).length;
-      // With "who wrote it" coming up, the authors stay a secret
-      const secret = state.config.duelWhoWroteIt;
-      const side = (s: 'a' | 'b') => ({
-        antwort: duel.hidden[s] ? null : duel.answers[s] ?? null,
-        stimmen: count(s),
-        ...(secret ? {} : { spieler: nameOf(state, duel[s]) }),
-      });
-      say(state, ctx, {
-        react: 'duell_ergebnis',
-        facts: {
-          aufgabe: duel.prompt.text,
-          a: side('a'),
-          b: side('b'),
-          ...(res.sweep ? { alle_stimmen_fuer: res.sweep } : {}),
-          ...(secret ? { hinweis: 'Wer was geschrieben hat, ist noch geheim: nenn keine Namen.' } : {}),
-        },
-        fallback: null,
-      }, { fit: true });
+      setPhase(state, ctx, 'result', MS.duel.result);
+      const a = votes.filter(v => v === 'a').length;
+      const b = votes.filter(v => v === 'b').length;
+      sayOne(state, ctx, a + b === 0 ? DUEL_RESULT.none : res.sweep ? DUEL_RESULT.sweep : Math.abs(a - b) <= 1 ? DUEL_RESULT.close : DUEL_RESULT.normal);
       return state;
     }
     case 'result':
@@ -699,7 +716,9 @@ function advanceDuel(state: SpruchState, d: DuelData, ctx: Ctx): SpruchState {
         return state;
       }
       ctx.cue('reveal');
-      return setPhase(state, ctx, 'authors', MS.duel.authors);
+      setPhase(state, ctx, 'authors', MS.duel.authors);
+      sayOne(state, ctx, AUTHORS);
+      return state;
     }
     default:
       return nextStep(state, ctx);
@@ -735,16 +754,20 @@ export function buildOptions(state: SpruchState, d: BluffData, random: () => num
 }
 
 function advanceBluff(state: SpruchState, d: BluffData, ctx: Ctx): SpruchState {
-  const step = state.config.screenMode === 'phones' ? MS.bluff.revealStep : null;
+  // Always runs on by itself, one answer at a time
+  const step = MS.bluff.revealStep;
   switch (state.phase) {
     case 'intro':
       return setPhase(state, ctx, 'input', scaled(state, MS.bluff.input));
     case 'input':
       d.options = buildOptions(state, d, ctx.random);
-      return setPhase(state, ctx, 'vote', scaled(state, MS.bluff.vote));
+      setPhase(state, ctx, 'vote', scaled(state, MS.bluff.vote));
+      sayOne(state, ctx, BLUFF_PICK);
+      return state;
     case 'vote': {
       const voters = (id: string) => Object.values(d.votes).filter(v => v === id).length;
-      const lies = d.options.filter(o => !o.truth).sort((x, y) => voters(x.id) - voters(y.id));
+      // Only answers somebody fell for get their moment (the rest show in the result), the truth last
+      const lies = d.options.filter(o => !o.truth && voters(o.id) > 0).sort((x, y) => voters(x.id) - voters(y.id));
       d.order = [...lies.map(o => o.id), d.options.find(o => o.truth)!.id];
       d.revealed = 1;
       ctx.cue('reveal');
@@ -758,49 +781,23 @@ function advanceBluff(state: SpruchState, d: BluffData, ctx: Ctx): SpruchState {
         if (d.revealed === d.order.length) ctx.cue('truth');
         setPhase(state, ctx, 'reveal', step);
         sayRevealed(state, d, ctx);
-        if (d.revealed === d.order.length) sayBluffResult(state, d, ctx);
         return state;
       }
       scoreBluff(state, d);
-      return setPhase(state, ctx, 'result', MS.bluff.result);
+      setPhase(state, ctx, 'result', MS.bluff.result);
+      sayOne(state, ctx, BLUFF_RESULT);
+      return state;
     default:
       return nextStep(state, ctx);
   }
 }
 
-/** The option just uncovered, read out: who fell for it, and whose lie it was */
+/** The option just uncovered: a quip for a lie, a stand-in or the truth (the screen shows who fell for it) */
 function sayRevealed(state: SpruchState, d: BluffData, ctx: Ctx): void {
   const o = d.options.find(x => x.id === d.order[d.revealed - 1]);
   if (!o || o.hidden) return;
-  const fooled = Object.entries(d.votes).filter(([, v]) => v === o.id).map(([id]) => nameOf(state, id));
-  const who = fooled.length ? `${nameList(fooled)} ${fooled.length === 1 ? 'hat' : 'haben'} darauf getippt.` : 'Darauf ist niemand reingefallen.';
-  let text: string;
-  if (o.truth) {
-    text = `Und die Wahrheit ist: ${o.text}! ${fooled.length ? `${nameList(fooled)} ${fooled.length === 1 ? 'wusste' : 'wussten'} es.` : 'Und keiner wusste es.'}`;
-  } else if (o.decoy) {
-    text = `${o.text}. ${who} Das war von uns, Pech gehabt.`;
-  } else {
-    text = `${o.text}. ${who} Gelogen hat: ${nameList(o.authors.map(id => nameOf(state, id)))}.`;
-  }
-  say(state, ctx, { text });
-}
-
-/** Asked while the truth is shown, played when the scores come in */
-function sayBluffResult(state: SpruchState, d: BluffData, ctx: Ctx): void {
-  const byId = new Map(d.options.map(o => [o.id, o]));
-  const truth = d.options.find(o => o.truth);
-  say(state, ctx, {
-    react: 'bluff_ergebnis',
-    facts: {
-      satz: d.prompt.text,
-      wahrheit: truth?.text,
-      tipps: Object.entries(d.votes).map(([id, v]) => {
-        const o = byId.get(v);
-        return { spieler: nameOf(state, id), tipp: o?.text, richtig: !!o?.truth, gelogen_von: o?.authors.map(a => nameOf(state, a)) ?? [] };
-      }),
-    },
-    fallback: null,
-  }, { at: [keyOf(state, 'result')], hold: true });
+  const fooled = Object.values(d.votes).some(v => v === o.id);
+  sayOne(state, ctx, o.truth ? BLUFF_REVEAL.truth : o.decoy ? BLUFF_REVEAL.decoy : fooled ? BLUFF_REVEAL.lie : BLUFF_REVEAL.nobody);
 }
 
 function scoreBluff(state: SpruchState, d: BluffData): void {
@@ -853,16 +850,7 @@ function advanceMostLikely(state: SpruchState, d: MostLikelyData, ctx: Ctx): Spr
       for (const [id, base] of Object.entries(res.points)) d.points[id] = base;
       ctx.cue('reveal');
       setPhase(state, ctx, 'reveal', MS.mostLikely.reveal);
-      const votes = state.players
-        .map(p => ({ name: p.name, stimmen: Object.values(d.votes).filter(v => v === p.id).length }))
-        .filter(x => x.stimmen > 0);
-      if (votes.length) {
-        say(state, ctx, {
-          react: 'am_ehesten_ergebnis',
-          facts: { frage: `Wer würde am ehesten ${d.prompt.text}?`, stimmen: votes },
-          fallback: d.leaders.length === 1 ? `${nameOf(state, d.leaders[0])}. Überrascht das irgendwen? Mich nicht.` : null,
-        }, { at: [keyOf(state), keyOf(state, 'result')] });
-      }
+      if (d.leaders.length) sayOne(state, ctx, d.leaders.length === 1 ? MOST_LIKELY_RESULT.clear : MOST_LIKELY_RESULT.tie);
       return state;
     }
     case 'reveal': {
@@ -1051,6 +1039,11 @@ export function onAction(state: SpruchState, by: PlayerId | 'system', action: Sp
     case 'host_next':
       hostOnly();
       ctx.log('host', `next (${state.phase})`);
+      // Skipping cuts the moderator off: what was queued for this moment is dropped
+      if ((state.talkUntil ?? 0) > ctx.now) {
+        state.talkUntil = null;
+        ctx.cue('hush');
+      }
       return advance(state, ctx);
     case 'host_extend': {
       hostOnly();

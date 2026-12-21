@@ -88,7 +88,17 @@
       { "q": "Im Zweiten Weltkrieg trugen Norweger ______ am Revers, als Zeichen des Widerstands.", "a": "Büroklammern", "accept": ["Büroklammer"], "decoys": ["Sicherheitsnadeln", "Bleistifte"] },
       { "q": "Auf Japanisch gibt es ein eigenes Wort für Tod durch ______.", "a": "Überarbeitung", "accept": ["Arbeit", "zu viel Arbeit", "Überstunden"], "decoys": ["Langeweile", "Meetings"] },
       { "q": "Die allererste Version von Excel erschien 1985 nicht für Windows, sondern für den ______.", "a": "Macintosh", "accept": ["Mac", "Apple"], "decoys": ["Commodore 64", "Atari"] },
-      { "q": "Der Begriff „Spam“ für Werbemails geht auf einen Sketch von ______ zurück.", "a": "Monty Python", "decoys": ["Loriot", "Charlie Chaplin"] }
+      { "q": "Der Begriff „Spam“ für Werbemails geht auf einen Sketch von ______ zurück.", "a": "Monty Python", "decoys": ["Loriot", "Charlie Chaplin"] },
+      { "q": "Die allererste SMS wurde 1992 verschickt und lautete „______“.", "a": "Merry Christmas", "accept": ["Frohe Weihnachten", "Merry Xmas"], "decoys": ["Hello World", "Can you hear me"] },
+      { "q": "Das allererste YouTube-Video zeigt einen der Gründer im ______.", "a": "Zoo", "decoys": ["Büro", "Aufzug"] },
+      { "q": "Das Gehäuse der ersten Computermaus war aus ______.", "a": "Holz", "decoys": ["Glas", "Leder"] },
+      { "q": "Der Markenname Tesa entstand aus dem Namen einer ______.", "a": "Sekretärin", "accept": ["Büroangestellten", "Angestellten", "Mitarbeiterin", "Elsa Tesmer"], "decoys": ["Hündin", "Prinzessin"] },
+      { "q": "Die Erfinderin der Korrekturflüssigkeit war Sekretärin und die Mutter eines Mitglieds der Band ______.", "a": "The Monkees", "accept": ["Monkees"], "decoys": ["The Beatles", "The Doors"] },
+      { "q": "Ursprünglich war „Computer“ keine Maschine, sondern eine Berufsbezeichnung für ______.", "a": "Menschen", "accept": ["Mensch", "Rechner", "Rechnerinnen", "Leute, die rechnen"], "decoys": ["Buchhalterpulte", "Rechenschieber"] },
+      { "q": "Solitär kam mit Windows auf den Computer, damit man den Umgang mit der ______ übt.", "a": "Maus", "accept": ["Computermaus", "Drag and Drop"], "decoys": ["Tastatur", "Festplatte"] },
+      { "q": "Bluetooth ist nach einem ______ König benannt.", "a": "dänischen", "accept": ["dänisch", "Wikinger", "Wikingerkönig", "Dänemark"], "decoys": ["schwedischen", "schottischen"] },
+      { "q": "Das Wort „Boss“ stammt aus dem ______.", "a": "Niederländischen", "accept": ["Niederländisch", "Holländischen", "Holländisch"], "decoys": ["Italienischen", "Lateinischen"] },
+      { "q": "Das französische „bureau“ bezeichnete ursprünglich einen ______, mit dem man Schreibtische bespannte.", "a": "Wollstoff", "accept": ["Stoff", "Tuch", "Filz", "Wolltuch"], "decoys": ["Lederriemen", "Strohteppich"] }
     ]
   }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameUiProps, PlayerInfo, TFunction } from '@games/shared';
-import { Avatar } from '@games/ui';
+import { Avatar, Confetti } from '@games/ui';
 import type {
   BluffView,
   DuelAnswerView,
@@ -12,6 +12,14 @@ import type {
   SpruchView,
 } from '../shared/types';
 import './theme.css';
+
+/** Each player's colour (bricks, score stripes) */
+export const BRICK_COLOURS = ['#e8453c', '#f08a1c', '#1fa463', '#2f7de1', '#8e44ad', '#14a3a3', '#d35400', '#e84393', '#5b6bd6', '#b8860b', '#c0392b', '#2c8c5a'];
+
+export function colourOf(view: SpruchView, id: string): string {
+  const i = view.players.findIndex(p => p.id === id);
+  return BRICK_COLOURS[(i < 0 ? 0 : i) % BRICK_COLOURS.length];
+}
 
 export type Props = GameUiProps<SpruchView, SpruchAction>;
 
@@ -115,6 +123,20 @@ export function DoneChips({ view, players, t, big = false }: { view: SpruchView;
   const done = new Set(view.done);
   const n = view.expected.filter(id => done.has(id)).length;
   const tight = big && view.expected.length > 12;
+  // When not everyone has to act (duel votes, "who wrote it?"), the names would give away the authors
+  const anonymous = view.expected.length < view.players.filter(p => !p.away).length;
+  if (anonymous) {
+    return (
+      <div className={`flex items-center justify-center gap-3 font-extrabold ${big ? 'text-3xl' : 'text-sm'}`}>
+        <span className="flex gap-1.5">
+          {view.expected.map((_, i) => (
+            <span key={i} className={`inline-block rounded-full border-2 border-[#1d1330] ${big ? 'h-6 w-6' : 'h-3 w-3'}`} style={{ background: i < n ? '#ffd23f' : 'rgba(255,255,255,0.35)' }} />
+          ))}
+        </span>
+        <span>{t('done_count', { n, total: view.expected.length })}</span>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <span className={`sr-muted ${big ? 'text-xl' : 'text-sm'}`}>{t('done_count', { n, total: view.expected.length })}</span>
@@ -146,11 +168,13 @@ export function Scoreboard({ view, players, t, big = false, delta }: { view: Spr
   return (
     <div className="flex flex-col gap-2">
       <span className={`sr-muted ${big ? 'text-xl' : 'text-sm'}`}>{t('standings')}</span>
-      <div className={`grid gap-2 ${big ? ['grid-cols-3', 'grid-cols-4', 'grid-cols-5'][k] : 'grid-cols-2'}`}>
-        {sorted.map(p => (
-          <div key={p.id} className={`sr-card-2 flex min-w-0 items-center justify-between gap-2 px-3 ${k ? 'py-1' : 'py-2'}`} style={{ opacity: p.away ? 0.5 : 1 }}>
-            <span className="min-w-0 truncate"><Who view={view} players={players} id={p.id} size={big ? [32, 28, 24][k] : 22} me={p.id === view.me} /></span>
-            <span className="flex items-center gap-2">
+      <div className={`grid gap-2 ${big ? ['grid-cols-3', 'grid-cols-4', 'grid-cols-5'][k] : 'grid-cols-1'}`}>
+        {sorted.map((p, i) => (
+          <div key={p.id} className={`sr-card-2 sr-rise flex min-w-0 items-center justify-between gap-2 border-l-[6px] px-3 ${k ? 'py-1' : 'py-2'}`}
+            style={{ opacity: p.away ? 0.5 : 1, borderLeftColor: colourOf(view, p.id), animationDelay: `${i * 0.05}s` }}>
+            <span className={`sr-display w-6 shrink-0 text-center opacity-60 ${big ? 'text-xl' : 'text-sm'}`}>{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate"><Who view={view} players={players} id={p.id} size={big ? [32, 28, 24][k] : 22} me={p.id === view.me} /></span>
+            <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
               {delta?.[p.id] ? <span className={big ? 'text-xl' : 'text-xs'}><Points n={delta[p.id]} /></span> : null}
               <span className={`sr-display tabular-nums ${big ? (k ? 'text-xl' : 'text-2xl') : ''}`}>{view.scores[p.id] ?? 0}</span>
             </span>
@@ -462,35 +486,85 @@ export function EndScreen({ view, players, t, big = false }: { view: SpruchView;
     return out;
   }, [view.players, view.stats, t]);
   const top = ranked[0];
-  const colors = ['var(--mustard)', '#d9d9d9', '#d98a4e'];
-  const k = big ? density(ranked.length) : 0;
+  const rest = ranked.slice(3);
+  const k = big ? density(rest.length + 3) : 0;
+  // The ceremony: third, second, then the winner with confetti; everyone else after that
+  const [stage, setStage] = useState(0);
+  useEffect(() => {
+    const ids = [1000, 2400, 4000, 5600].map((ms, n) => setTimeout(() => setStage(n + 1), ms));
+    return () => ids.forEach(clearTimeout);
+  }, []);
+  const extras = (id: string, small: boolean) => (
+    <>
+      {(view.titles[id] ?? []).slice(0, 2).map((title, j) => <span key={j} className={`sr-mustard ${small ? 'text-xs' : big ? 'text-lg' : 'text-xs'}`}>„{title}“</span>)}
+      {badges[id] && (
+        <span className="flex flex-wrap justify-center gap-1">
+          {badges[id].map(b => <span key={b} className="sr-chip" style={{ background: '#d7f5ec', color: '#158a76' }}>{b}</span>)}
+        </span>
+      )}
+    </>
+  );
   return (
     <div className="flex flex-col gap-5">
-      <div className={`sr-stage flex flex-col items-center gap-2 px-6 text-center ${k ? 'py-4' : 'py-8'}`}>
-        <span className={`sr-muted ${big ? 'text-2xl' : ''}`}>{t('final')}</span>
-        {top && <h2 className={`sr-display sr-pop sr-mustard ${big ? (k ? 'text-5xl' : 'text-7xl') : 'text-4xl'}`}>{t('wins', { name: top.name })}</h2>}
-        <div className="sr-stripes mt-2 w-40" />
+      {stage >= 3 && <Confetti pieces={big ? 120 : 60} />}
+      <div className="flex flex-col items-center gap-1 text-center">
+        <span className={`font-extrabold uppercase tracking-widest opacity-80 ${big ? 'text-2xl' : 'text-sm'}`}>{t('final')}</span>
+        <h2 className={`sr-headline ${big ? (k ? 'text-6xl' : 'text-7xl') : 'text-4xl'} ${stage >= 3 ? 'sr-pop' : 'opacity-0'}`}>🏆 {top ? t('wins', { name: top.name }) : ''}</h2>
       </div>
-      <ol className={big ? `grid gap-3 ${['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][k]}` : 'flex flex-col gap-2'}>
-        {ranked.map((p, i) => {
-          const place = placeOf(p.id);
-          return (
-            <li key={p.id} className={`sr-card sr-rise flex items-start gap-3 ${k ? 'px-3 py-2' : 'px-4 py-3'}`} style={{ animationDelay: `${(ranked.length - i) * 0.15}s`, boxShadow: place <= 3 ? `inset 0 0 0 3px ${colors[place - 1]}` : undefined }}>
-              <span className={`sr-display w-8 text-center ${big && !k ? 'text-4xl' : 'text-2xl'}`} style={{ color: ['#b06a00', '#6b7280', '#a0522d'][place - 1] ?? 'var(--muted)' }}>{place}</span>
+      <Podium view={view} players={players} ranked={ranked.slice(0, 3)} placeOf={placeOf} big={big} stage={stage} extras={extras} />
+      {rest.length > 0 && stage >= 4 && (
+        <ol className={big ? `grid gap-3 ${['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][k]}` : 'flex flex-col gap-2'}>
+          {rest.map((p, i) => (
+            <li key={p.id} className={`sr-card sr-rise flex items-start gap-3 ${k ? 'px-3 py-2' : 'px-4 py-3'}`} style={{ animationDelay: `${i * 0.08}s` }}>
+              <span className={`sr-display w-8 text-center sr-muted ${big && !k ? 'text-3xl' : 'text-2xl'}`}>{placeOf(p.id)}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className={`truncate ${big && !k ? 'text-2xl' : 'text-lg'}`}><Who view={view} players={players} id={p.id} size={big ? [40, 32, 28][k] : 28} me={p.id === view.me} /></span>
-                {(view.titles[p.id] ?? []).map((title, j) => <span key={j} className={`sr-mustard ${big && !k ? 'text-lg' : big ? 'text-sm' : 'text-xs'}`}>„{title}“</span>)}
-                {badges[p.id] && (
-                  <span className="flex flex-wrap gap-1">
-                    {badges[p.id].map(b => <span key={b} className="sr-chip" style={{ background: 'rgba(127,214,194,0.35)', color: '#158a76' }}>{b}</span>)}
-                  </span>
-                )}
+                <span className={`truncate ${big && !k ? 'text-2xl' : 'text-lg'}`}><Who view={view} players={players} id={p.id} size={big ? [36, 30, 26][k] : 28} me={p.id === view.me} /></span>
+                <span className="flex flex-col items-start gap-1">{extras(p.id, !!k)}</span>
               </div>
-              <span className={`sr-display tabular-nums ${big && !k ? 'text-4xl' : 'text-2xl'}`}>{view.scores[p.id] ?? 0}</span>
+              <span className={`sr-display tabular-nums ${big && !k ? 'text-3xl' : 'text-2xl'}`}>{view.scores[p.id] ?? 0}</span>
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Winners' podium: 2 – 1 – 3, each step rises when its place is called */
+function Podium({ view, players, ranked, placeOf, big, stage, extras }: {
+  view: SpruchView; players: PlayerInfo[]; ranked: SpruchView['players']; placeOf: (id: string) => number; big: boolean; stage: number;
+  extras: (id: string, small: boolean) => ReactNode;
+}) {
+  // Display order left to right: second, first, third; `at` = the ceremony stage that reveals it
+  const slots = [
+    { p: ranked[1], at: 2, h: big ? 'h-40' : 'h-20', bg: '#cfd6e6', medal: '🥈' },
+    { p: ranked[0], at: 3, h: big ? 'h-56' : 'h-28', bg: '#ffd23f', medal: '🥇' },
+    { p: ranked[2], at: 1, h: big ? 'h-28' : 'h-14', bg: '#e8a06a', medal: '🥉' },
+  ];
+  return (
+    <div className={`flex items-end justify-center ${big ? 'gap-4' : 'gap-2'}`}>
+      {slots.map(({ p, at, h, bg, medal }, i) => {
+        if (!p) return <div key={i} className={big ? 'w-72' : 'w-28'} />;
+        const shown = stage >= at;
+        const first = at === 3;
+        return (
+          <div key={p.id} className={`flex min-w-0 flex-col items-center ${big ? 'w-72 gap-3' : 'w-28 gap-1.5'}`}>
+            <div className={`flex flex-col items-center gap-1 text-center ${shown ? 'sr-drop' : 'invisible'}`}>
+              <span className={`relative block rounded-full ring-[6px] ring-[#1d1330] ${first && shown ? 'sr-bounce' : ''}`} style={{ background: '#fff' }}>
+                <Avatar name={p.name} avatar={players.find(x => x.id === p.id)?.avatar} size={big ? (first ? 150 : 110) : first ? 64 : 48} />
+                <span className={`absolute -right-2 -top-2 ${big ? 'text-5xl' : 'text-2xl'}`} aria-hidden>{medal}</span>
+              </span>
+              <span className={`sr-headline max-w-full truncate ${big ? (first ? 'text-5xl' : 'text-4xl') : 'text-lg'}`}>{p.name}</span>
+              <span className={`sr-display tabular-nums ${big ? 'text-3xl' : 'text-base'}`}>{view.scores[p.id] ?? 0}</span>
+              {big && extras(p.id, false)}
+            </div>
+            <div className={`grid w-full place-items-start justify-center rounded-t-xl border-[5px] border-b-0 border-[#1d1330] ${h} transition-transform duration-700 ${shown ? 'scale-y-100' : 'scale-y-0'}`}
+              style={{ background: bg, transformOrigin: 'bottom', boxShadow: 'inset 0 -12px 0 rgba(0,0,0,0.12)' }}>
+              <span className={`sr-display text-[#1d1330] ${big ? 'mt-3 text-7xl' : 'mt-1 text-3xl'}`}>{placeOf(p.id)}</span>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

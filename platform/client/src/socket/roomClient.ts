@@ -99,6 +99,9 @@ interface SeatConn {
   joined: boolean;
 }
 
+/** How long a cue waits for a listener (the game view loading at the start) */
+const UNHEARD_KEEP_MS = 15_000;
+
 class RoomClient {
   private conns: SeatConn[] = [];
   private tvSocket: GameSocket | null = null;
@@ -106,6 +109,8 @@ class RoomClient {
   private snapshot: RoomSnapshot = { mode: 'none', room: null, seats: [], tvView: null, connected: true, exitReason: null };
   private listeners = new Set<() => void>();
   private cueListeners = new Set<(cue: CueMessage, delayMs: number) => void>();
+  /** Cues no one listened to yet (kept a few seconds for the game view that is loading) */
+  private unheardCues: Array<{ cue: CueMessage; delay: number; at: number }> = [];
   private clockOffset = 0;
   /** Room this device's players are in (set once the main seat joined) */
   private code: string | null = null;
@@ -130,6 +135,11 @@ class RoomClient {
 
   onCue = (handler: (cue: CueMessage, delayMs: number) => void) => {
     this.cueListeners.add(handler);
+    // Cues that came while no game view listened (it was still loading at the game's start):
+    // hand them over now, at their own time
+    const waiting = this.unheardCues.filter(c => Date.now() - c.at < UNHEARD_KEEP_MS);
+    this.unheardCues = [];
+    for (const c of waiting) handler(c.cue, c.delay - (Date.now() - c.at));
     return () => { this.cueListeners.delete(handler); };
   };
 
@@ -339,6 +349,10 @@ class RoomClient {
     socket.on('game:cue', cue => {
       if (!isMain()) return;
       const delay = Math.max(0, cue.playAt - cue.serverNow);
+      if (this.cueListeners.size === 0) {
+        this.unheardCues = [...this.unheardCues, { cue, delay, at: Date.now() }].slice(-20);
+        return;
+      }
       for (const fn of this.cueListeners) fn(cue, delay);
     });
     socket.on('room:kicked', () => {

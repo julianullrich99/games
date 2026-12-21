@@ -504,7 +504,14 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
             </Suspense>
           )}
           {room.status === 'ended' && isAdmin && (
-            <button className="btn-primary py-4 text-lg" onClick={() => roomClient.endGame()}>↻ {t('play_again')}</button>
+            <div className="flex flex-col gap-2">
+              <button className="btn-primary py-4 text-lg" onClick={() => {
+                // Same game, same settings, straight back in
+                roomClient.endGame();
+                void roomClient.start();
+              }}>↻ {t('play_again_same')}</button>
+              <button className="btn-ghost py-3" onClick={() => roomClient.endGame()}>⌂ {t('play_again')}</button>
+            </div>
           )}
           <TakeOverSeats room={room} seats={seats} />
         </>

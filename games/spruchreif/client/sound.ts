@@ -1,18 +1,21 @@
 import type { GameAudio } from '@games/shared';
 
 /*
- * Spruchreif's sound: a retro TV-show funk band, generated with WebAudio (no audio files).
- * Everything is built on the show motif C–F–A–G (short, short, LONG, short).
+ * Spruchreif's sound: a TV-show funk band.
+ * Music: loops composed in Strudel and rendered to MP3 stems (scripts/music; only the audio
+ * ships), served from /api/games/spruchreif/music and loaded only on the music device.
+ * Jingles and UI sounds are generated with WebAudio. Everything is built on the show hook
+ * F–F–A–C ("da-da-DAA-DAA").
  *
- *   musicBus ─┬─ track (base | rhythm | urgency layer gains) ─┐
- *             └─ echo (twang / whistle tails)                  ├─ master → destination
+ *   musicBus ─┬─ track (base | rhythm | urgency stem gains) ─┐
+ *             └─ echo (jingle tails)                          ├─ master → destination
  *   sfxBus ──────────────────────────────────────────────────┘
  *
- * Round tracks loop with three layers: base always, rhythm while players type / vote,
+ * Round tracks loop with three stems: base always, rhythm while players type / vote,
  * urgency for the last 10 seconds. Track changes crossfade (1.5 s) on the next bar. Jingles
  * duck the music by 6 dB; a paused game drops it by 12 dB. The moderator's voice (clips from
  * the server) plays one line after another and pushes the music further down while it talks.
- * Real recordings can replace this later: same track / jingle ids.
+ * Without the music files the show is just quiet between jingles.
  */
 
 export type TrackId = 'herd' | 'duel' | 'bluff' | 'finale' | 'reveal' | 'results';
@@ -26,16 +29,16 @@ const VOICE_KEY = 'spruchreif_voice_volume';
 const VOICE_GAIN = 1;
 /** A line that waited longer than this for the one before it is old news */
 const VOICE_STALE_MS = 6000;
-const MUSIC_GAIN = 0.32;
+/** Rendered loops sit at about −18 dBFS RMS, the voice clips at about −16 */
+const MUSIC_GAIN = 0.6;
 const SFX_GAIN = 0.55;
-const LOOKAHEAD_S = 0.25;
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-// The motif: notes and lengths in 16ths
-const MOTIF = [60, 65, 69, 67];
-const MOTIF_MINOR = [57, 62, 65, 64];
-const MOTIF_LEN = [2, 2, 4, 2];
+// The hook of the theme (as in the music): notes and lengths in 16ths
+const MOTIF = [65, 65, 69, 72];
+const MOTIF_MINOR = [62, 62, 65, 69];
+const MOTIF_LEN = [2, 1, 2, 4];
 
 // ── Instruments ─────────────────────────────────────────────────────────────
 
@@ -270,176 +273,45 @@ class Kit {
   }
 }
 
-// ── Tracks ──────────────────────────────────────────────────────────────────
+// ── Music ───────────────────────────────────────────────────────────────────
+// Composed in Strudel and rendered to MP3 loops by scripts/music (only the audio ships).
 
-interface Step {
-  /** 16th within the bar (0–15) */
-  pos: number;
+type Layer = 'base' | 'rhythm' | 'urgency';
+const LAYERS: Layer[] = ['base', 'rhythm', 'urgency'];
+const MUSIC_URL = '/api/games/spruchreif/music/';
+/** Round tracks follow setLayers(); the others play every stem they have */
+const LAYERED: Record<TrackId, boolean> = { herd: true, duel: true, bluff: true, finale: true, reveal: false, results: false };
+const FADE_S = 1.5;
+/** Decoded tracks kept in memory (a stem is a few MB of PCM) */
+const KEEP_DECODED = 2;
+
+interface Manifest {
+  tracks: Partial<Record<TrackId, {
+    bpm: number;
+    bars: number;
+    /** Loop length in s */
+    loop: number;
+    /** start: where the loop begins inside the decoded file, in s; v: content version */
+    stems: Partial<Record<Layer, { file: string; start: number; v?: string }>>;
+  }>>;
+}
+
+interface LoadedTrack {
+  id: TrackId;
   bar: number;
-  t: number;
-  /** Length of a 16th in s */
-  d: number;
-  k: Kit;
-  base: AudioNode;
-  rhythm: AudioNode;
-  urgency: AudioNode;
+  loop: number;
+  stems: Array<{ layer: Layer; buffer: AudioBuffer; start: number }>;
 }
-
-interface TrackDef {
-  bpm: number;
-  swing?: number;
-  /** Has rhythm / urgency layers (round tracks) */
-  layers: boolean;
-  play(s: Step): void;
-}
-
-/** Plays a motif (transposed, in an instrument) starting at s.t */
-function motif(s: Step, notes: number[], shift: number, play: (n: number, t: number, dur: number) => void): void {
-  let at = 0;
-  notes.forEach((n, i) => {
-    play(n + shift, s.t + at * s.d, MOTIF_LEN[i] * s.d * 0.9);
-    at += MOTIF_LEN[i];
-  });
-}
-
-function urgency(s: Step, root: number): void {
-  s.k.hat(s.t, s.urgency, s.pos % 2 ? 0.035 : 0.05);
-  if (s.pos === 6 || s.pos === 14) s.k.brass([root + 12, root + 16, root + 19], s.t, s.d * 1.5, s.urgency, 0.08);
-  if (s.pos === 0) s.k.riser(root + 12, s.t, s.d * 16, s.urgency);
-}
-
-const F = 53; // F3
-const D = 50; // D3
-
-const TRACKS: Record<TrackId, TrackDef> = {
-  // Herdentrieb: country-funk hoedown, whistled motif, tuba boom-chick, cowbell gag
-  herd: {
-    bpm: 112,
-    layers: true,
-    play(s) {
-      const roots = [F, F, F + 5, F, F + 7, F + 5, F, F + 7];
-      const r = roots[s.bar % 8];
-      const third = 4;
-      if (s.pos % 8 === 0) s.k.tuba(r - 12, s.t, s.d * 3, s.base);
-      if (s.pos % 8 === 4) s.k.tuba(r - 5, s.t, s.d * 3, s.base);
-      if (s.pos % 4 === 2) s.k.pluck(r + 12, s.t, s.base, 0.035, 0.1);
-      if (s.pos % 4 === 2) s.k.pluck(r + 12 + third, s.t, s.base, 0.03, 0.1);
-      // Banjo roll
-      const roll = [0, 7, 12, 16, 12, 7];
-      s.k.pluck(r + 12 + roll[(s.bar * 16 + s.pos) % roll.length], s.t, s.base, 0.018, 0.08);
-      if (s.bar % 8 === 0 && s.pos === 0) motif(s, MOTIF, 12, (n, t, dur) => s.k.whistle(n, t, dur, s.base));
-      if (s.bar % 8 === 4 && s.pos === 0) motif(s, [69, 67, 65, 60], 12, (n, t, dur) => s.k.whistle(n, t, dur, s.base, 0.05));
-      // rhythm
-      if (s.pos === 0 || s.pos === 8) s.k.kick(s.t, s.rhythm, 0.45);
-      if (s.pos === 4 || s.pos === 12) s.k.snare(s.t, s.rhythm, 0.16);
-      s.k.shaker(s.t, s.rhythm, s.pos % 2 ? 0.015 : 0.025);
-      if (s.bar % 8 === 7 && (s.pos === 10 || s.pos === 12)) s.k.cowbell(s.t, s.rhythm);
-      if (s.pos === 12) s.k.clap(s.t, s.rhythm, 0.07);
-      urgency(s, r);
-    },
-  },
-  // Duell: spaghetti-western funk, twang guitar motif, distant whistle
-  duel: {
-    bpm: 96,
-    layers: true,
-    play(s) {
-      const roots = [D, D, D - 2, D - 5, D, D, D - 2, D - 5];
-      const r = roots[s.bar % 8];
-      if (s.pos === 0 || s.pos === 6) s.k.bass(r - 12, s.t, s.d * 3, s.base, 0.26);
-      if (s.pos === 8) s.k.bass(r - 5, s.t, s.d * 2, s.base, 0.22);
-      if (s.pos === 14) s.k.bass(r, s.t, s.d * 2, s.base, 0.2);
-      if (s.pos === 0 && s.bar % 2 === 0) s.k.pad([r + 12, r + 15, r + 19], s.t, s.d * 32, s.base, 0.03);
-      if (s.bar % 4 === 0 && s.pos === 0) motif(s, MOTIF_MINOR, 0, (n, t, dur) => s.k.twang(n, t, dur, s.base));
-      if (s.bar % 8 === 6 && s.pos === 0) s.k.whistle(81, s.t, s.d * 10, s.base, 0.05, 76);
-      // rhythm
-      if (s.pos === 0 || s.pos === 10) s.k.kick(s.t, s.rhythm, 0.45);
-      if (s.pos === 4 || s.pos === 12) s.k.rim(s.t, s.rhythm);
-      if (s.pos % 2 === 0) s.k.hat(s.t, s.rhythm, 0.03);
-      if (s.pos === 12 && s.bar % 2 === 1) s.k.snare(s.t, s.rhythm, 0.12);
-      urgency(s, r);
-    },
-  },
-  // Bluff: sneaky spy jazz with swing, walking bass, muted trumpet motif
-  bluff: {
-    bpm: 88,
-    swing: 0.62,
-    layers: true,
-    play(s) {
-      const chords = [[D, 53, 57, 60], [D + 5, 58, 62, 65], [D + 7, 61, 64, 67], [D, 53, 57, 60]];
-      const c = chords[s.bar % 4];
-      const walk = [c[0], c[0] + 3, c[0] + 7, c[0] + 10 - 12 + 12];
-      if (s.pos % 4 === 0) s.k.bass(walk[s.pos / 4] - 12, s.t, s.d * 3.5, s.base, 0.2);
-      if (s.pos === 6 || (s.pos === 14 && s.bar % 2)) s.k.pluck(c[1 + (s.bar % 3)] + 12, s.t, s.base, 0.035, 0.12, 'triangle');
-      if (s.bar % 8 === 0 && s.pos === 0) motif(s, MOTIF_MINOR, 12, (n, t, dur) => s.k.mutedTrumpet(n, t, dur, s.base));
-      if (s.bar % 8 === 4 && s.pos === 0) motif(s, [65, 64, 62, 57], 12, (n, t, dur) => s.k.mutedTrumpet(n, t, dur, s.base, 0.07));
-      if (s.bar % 4 === 3 && s.pos === 10) s.k.vibes(c[3] + 12, s.t, s.base, 0.05);
-      // rhythm
-      if (s.pos === 4 || s.pos === 12) s.k.snap(s.t, s.rhythm);
-      if (s.pos % 4 === 0 || s.pos % 8 === 6) s.k.ride(s.t, s.rhythm, 0.025);
-      if (s.pos === 0) s.k.kick(s.t, s.rhythm, 0.25);
-      if (s.pos === 4 || s.pos === 12) s.k.brush(s.t, s.rhythm);
-      urgency(s, c[0]);
-    },
-  },
-  // Finale: big-band show funk, brass tutti motif, four on the floor
-  finale: {
-    bpm: 124,
-    layers: true,
-    play(s) {
-      const roots = [F, D, F + 5 - 12, F + 7 - 12];
-      const r = roots[s.bar % 4];
-      if (s.pos % 2 === 0) s.k.bass((s.pos % 4 === 0 ? r : r + 12) - 12, s.t, s.d * 1.6, s.base, 0.22, s.pos % 8 === 4);
-      if (s.pos === 0 || s.pos === 10) s.k.ep([r + 12, r + 16, r + 19, r + 23], s.t, s.d * 3, s.base, 0.07);
-      if (s.bar % 4 === 0 && s.pos === 0) {
-        motif(s, MOTIF, 0, (n, t, dur) => s.k.brass([n, n - 5, n + 12], t, dur, s.base, 0.11));
-      }
-      if (s.bar % 4 === 2 && (s.pos === 12 || s.pos === 14)) s.k.brass([r + 12, r + 16, r + 19], s.t, s.d * 1.2, s.base, 0.07);
-      // rhythm
-      if (s.pos % 4 === 0) s.k.kick(s.t, s.rhythm, 0.5);
-      if (s.pos === 4 || s.pos === 12) { s.k.snare(s.t, s.rhythm, 0.18); s.k.clap(s.t, s.rhythm, 0.06); }
-      if (s.pos % 4 === 2) s.k.hat(s.t, s.rhythm, 0.05, true);
-      urgency(s, r);
-    },
-  },
-  // Under reveals: low drone, soft pulse, a glockenspiel note now and then
-  reveal: {
-    bpm: 90,
-    layers: false,
-    play(s) {
-      if (s.pos === 0 && s.bar % 4 === 0) s.k.pad([D - 12, D - 5], s.t, s.d * 64, s.base, 0.06);
-      if (s.pos % 4 === 0) s.k.kick(s.t, s.base, 0.14);
-      const pent = [62, 65, 67, 69, 72, 74];
-      if (s.pos % 4 === 2 && Math.random() < 0.18) s.k.glock(pent[Math.floor(Math.random() * pent.length)] + 12, s.t, s.base, 0.035);
-    },
-  },
-  // Final standings: relaxed lounge funk (after the winner fanfare)
-  results: {
-    bpm: 116,
-    layers: false,
-    play(s) {
-      const chords = [[F, 57, 60, 64], [D, 53, 57, 60], [D + 5, 58, 62, 65], [F + 7 - 12, 52, 55, 58]];
-      const c = chords[s.bar % 4];
-      if (s.pos === 0 || s.pos === 7) s.k.ep(c.slice(1).map(n => n + 12), s.t, s.d * 4, s.base, 0.07);
-      if (s.pos === 0 || s.pos === 6 || s.pos === 10) s.k.bass(c[0] - 12, s.t, s.d * 2.5, s.base, 0.2);
-      if (s.pos % 4 === 2) s.k.brush(s.t, s.base, 0.03);
-      if (s.pos === 4 || s.pos === 12) s.k.snap(s.t, s.base, 0.06);
-      if (s.bar % 8 === 0 && s.pos === 0) motif(s, MOTIF, 12, (n, t) => s.k.vibes(n, t, s.base, 0.05));
-    },
-  },
-};
-
-// ── Engine ──────────────────────────────────────────────────────────────────
 
 interface Playing {
   id: TrackId;
-  def: TrackDef;
+  layered: boolean;
   out: GainNode;
-  base: GainNode;
-  rhythm: GainNode;
-  urgency: GainNode;
+  gains: Record<Layer, GainNode>;
+  sources: AudioBufferSourceNode[];
+  /** Context time of the loop start */
   start: number;
-  next16: number;
-  step: number;
+  bar: number;
   stopAt: number | null;
 }
 
@@ -468,7 +340,10 @@ export class ShowSound {
   private speaking: AudioBufferSourceNode | null = null;
   private voiceVolume = readVolume(VOICE_KEY, 1);
   private tracks: Playing[] = [];
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private manifest: Promise<Manifest | null> | null = null;
+  private files = new Map<string, Promise<ArrayBuffer | null>>();
+  private decoded = new Map<TrackId, Promise<LoadedTrack | null>>();
+  private switchSeq = 0;
   private layers = { rhythm: false, urgency: false };
   private wantTrack: TrackId | null = null;
   private music = false;
@@ -494,7 +369,6 @@ export class ShowSound {
       this.audio.ownMusic(false);
       this.hush();
       this.setTrack(null);
-      setTimeout(() => this.stopScheduler(), 2000);
     };
   }
 
@@ -636,42 +510,140 @@ export class ShowSound {
     if (!force && id === this.wantTrack) return;
     this.wantTrack = id;
     if (!this.music && id !== null) return;
-    const kit = this.graph();
-    if (!kit || !this.ctx || !this.musicBus) return;
-    const now = this.ctx.currentTime;
+    if (!this.graph()) return;
+    const seq = ++this.switchSeq;
+    if (id === null) return this.switchTo(null);
+    void this.loadTrack(id).then(track => {
+      // Still wanted? A missing track fades the old one out (silence, not an error)
+      if (seq !== this.switchSeq || !this.music) return;
+      this.switchTo(track);
+      this.prefetch();
+    });
+  }
+
+  private switchTo(track: LoadedTrack | null): void {
+    if (!this.ctx || !this.musicBus) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
     const current = this.tracks.find(p => p.stopAt === null);
-    if (current?.id === id) return;
+    if ((current?.id ?? null) === (track?.id ?? null)) return;
     let at = now + 0.05;
     if (current) {
-      const bar = (60 / current.def.bpm) * 4;
-      const n = Math.ceil((now + 0.05 - current.start) / bar);
-      at = Math.min(current.start + n * bar, now + bar);
-      current.stopAt = at + 1.5;
+      const n = Math.ceil((now + 0.05 - current.start) / current.bar);
+      at = Math.min(current.start + n * current.bar, now + current.bar);
+      const end = at + FADE_S;
+      current.stopAt = end;
+      current.out.gain.cancelScheduledValues(now);
+      current.out.gain.setValueAtTime(current.out.gain.value, now);
       current.out.gain.setValueAtTime(current.out.gain.value, at);
-      current.out.gain.linearRampToValueAtTime(0.0001, at + 1.5);
+      current.out.gain.linearRampToValueAtTime(0.0001, end);
+      for (const src of current.sources) src.stop(end + 0.05);
+      setTimeout(() => {
+        current.out.disconnect();
+        this.tracks = this.tracks.filter(p => p !== current);
+      }, (end - now) * 1000 + 300);
     }
-    if (id) {
-      const out = this.ctx.createGain();
-      out.gain.setValueAtTime(0.0001, now);
-      out.gain.setValueAtTime(0.0001, at);
-      out.gain.linearRampToValueAtTime(1, at + (current ? 1.5 : 0.4));
-      out.connect(this.musicBus);
-      const layer = (on: boolean) => {
-        const g = this.ctx!.createGain();
-        g.gain.value = on ? 1 : 0;
-        g.connect(out);
-        return g;
-      };
-      const def = TRACKS[id];
-      this.tracks.push({
-        id, def, out,
-        base: layer(true),
-        rhythm: layer(!def.layers || this.layers.rhythm),
-        urgency: layer(def.layers && this.layers.urgency),
-        start: at, next16: at, step: 0, stopAt: null,
+    if (!track) return;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.setValueAtTime(0.0001, at);
+    out.gain.linearRampToValueAtTime(1, at + (current ? FADE_S : 0.4));
+    out.connect(this.musicBus);
+    const layered = LAYERED[track.id];
+    const on: Record<Layer, boolean> = { base: true, rhythm: !layered || this.layers.rhythm, urgency: layered && this.layers.urgency };
+    const gains = Object.fromEntries(LAYERS.map(l => {
+      const g = ctx.createGain();
+      g.gain.value = on[l] ? 1 : 0;
+      g.connect(out);
+      return [l, g];
+    })) as Record<Layer, GainNode>;
+    // All stems start together and loop on the same length, so they stay in sync
+    const sources = track.stems.map(stem => {
+      const src = ctx.createBufferSource();
+      src.buffer = stem.buffer;
+      src.loop = true;
+      src.loopStart = stem.start;
+      src.loopEnd = stem.start + track.loop;
+      src.connect(gains[stem.layer]);
+      src.start(at, stem.start);
+      return src;
+    });
+    this.tracks.push({ id: track.id, layered, out, gains, sources, start: at, bar: track.bar, stopAt: null });
+  }
+
+  private getManifest(): Promise<Manifest | null> {
+    this.manifest ??= fetch(MUSIC_URL + 'manifest.json')
+      .then(r => (r.ok ? (r.json() as Promise<Manifest>) : null))
+      .catch(() => null)
+      .then(m => {
+        if (!m) this.manifest = null; // try again on the next track change
+        return m;
       });
+    return this.manifest;
+  }
+
+  private fetchFile(url: string): Promise<ArrayBuffer | null> {
+    let p = this.files.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then(r => (r.ok ? r.arrayBuffer() : null))
+        .catch(() => null)
+        .then(buf => {
+          if (!buf) this.files.delete(url);
+          return buf;
+        });
+      this.files.set(url, p);
     }
-    if (!this.timer) this.timer = setInterval(() => this.schedule(), 60);
+    return p;
+  }
+
+  private stemUrl(stem: { file: string; v?: string }): string {
+    return MUSIC_URL + encodeURIComponent(stem.file) + (stem.v ? `?v=${stem.v}` : '');
+  }
+
+  /** Fetch and decode a track's stems (null if anything is missing) */
+  private loadTrack(id: TrackId): Promise<LoadedTrack | null> {
+    let p = this.decoded.get(id);
+    if (!p) {
+      const ctx = this.ctx;
+      p = (async (): Promise<LoadedTrack | null> => {
+        const m = await this.getManifest();
+        const info = m?.tracks[id];
+        if (!ctx || !info) return null;
+        const stems = await Promise.all(LAYERS.map(async layer => {
+          const stem = info.stems[layer];
+          if (!stem) return null;
+          const raw = await this.fetchFile(this.stemUrl(stem));
+          // decodeAudioData takes the buffer over: keep the cached copy intact
+          const buffer = raw ? await ctx.decodeAudioData(raw.slice(0)).catch(() => null) : null;
+          return buffer ? { layer, buffer, start: stem.start } : undefined;
+        }));
+        if (stems.includes(undefined) || !stems.some(Boolean)) return null;
+        return { id, bar: info.loop / info.bars, loop: info.loop, stems: stems.filter((x): x is NonNullable<typeof x> => !!x) };
+      })().catch(() => null);
+      this.decoded.set(id, p);
+      void p.then(t => { if (!t && this.decoded.get(id) === p) this.decoded.delete(id); });
+      // Forget the decoded audio of tracks not heard lately (the compressed files stay cached)
+      while (this.decoded.size > KEEP_DECODED) {
+        const old = [...this.decoded.keys()].find(k => k !== id && !this.tracks.some(t => t.id === k));
+        if (!old) break;
+        this.decoded.delete(old);
+      }
+    } else {
+      // Most recently used goes last
+      this.decoded.delete(id);
+      this.decoded.set(id, p);
+    }
+    return p;
+  }
+
+  /** Download the other tracks' files in the background (small; decoding waits until needed) */
+  private prefetch(): void {
+    void this.getManifest().then(m => {
+      for (const t of Object.values(m?.tracks ?? {})) {
+        for (const stem of Object.values(t?.stems ?? {})) if (stem) void this.fetchFile(this.stemUrl(stem));
+      }
+    });
   }
 
   /** rhythm: players type / vote; urgency: last 10 s of a timer */
@@ -680,38 +652,10 @@ export class ShowSound {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     for (const p of this.tracks) {
-      if (!p.def.layers || p.stopAt !== null) continue;
-      p.rhythm.gain.setTargetAtTime(rhythm ? 1 : 0, now, 0.5 / 3);
-      p.urgency.gain.setTargetAtTime(urgencyOn ? 1 : 0, now, (urgencyOn ? 0.25 : 0.1) / 3);
+      if (!p.layered || p.stopAt !== null) continue;
+      p.gains.rhythm.gain.setTargetAtTime(rhythm ? 1 : 0, now, 0.5 / 3);
+      p.gains.urgency.gain.setTargetAtTime(urgencyOn ? 1 : 0, now, (urgencyOn ? 0.25 : 0.1) / 3);
     }
-  }
-
-  private schedule(): void {
-    if (!this.ctx || !this.kit) return;
-    const now = this.ctx.currentTime;
-    for (const p of this.tracks) {
-      const d = 60 / p.def.bpm / 4;
-      while (p.next16 < now + LOOKAHEAD_S && (p.stopAt === null || p.next16 < p.stopAt)) {
-        const pos = p.step % 16;
-        // Swing: the off-beat eighths come late
-        const swing = p.def.swing && pos % 4 === 2 ? (p.def.swing - 0.5) * 2 * d : 0;
-        if (p.next16 >= now - 0.02) {
-          p.def.play({ pos, bar: Math.floor(p.step / 16), t: p.next16 + swing, d, k: this.kit, base: p.base, rhythm: p.rhythm, urgency: p.urgency });
-        }
-        p.step += 1;
-        p.next16 = p.start + p.step * d;
-      }
-    }
-    // Drop faded tracks
-    this.tracks = this.tracks.filter(p => {
-      if (p.stopAt !== null && now > p.stopAt + 0.5) { p.out.disconnect(); return false; }
-      return true;
-    });
-    if (this.tracks.length === 0) this.stopScheduler();
-  }
-
-  private stopScheduler(): void {
-    if (this.timer && this.tracks.length === 0) { clearInterval(this.timer); this.timer = null; }
   }
 
   /** A show jingle (music device only); ducks the music for its length */

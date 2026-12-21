@@ -74,6 +74,7 @@ export const de: Record<string, string> = {
   back_to_lobby: 'Zur Lobby',
   back_to_lobby_confirm: 'Spiel beenden und zurück zur Lobby?',
   play_again: 'Zurück zur Lobby',
+  play_again_same: 'Nochmal spielen',
   your_turn: 'Du bist dran',
   is_turn: '{name} ist dran',
   pass_to: 'Gib das Handy an {name}',

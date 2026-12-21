@@ -33,6 +33,8 @@ export type Ctx = GameContext<HitsterAction>;
 export interface Services {
   streamUrl(card: Card): Promise<string | null>;
   originalYear(card: Card): Promise<number | null | undefined>;
+  /** MusicBrainz was already asked about this song (its year is checked); optional */
+  yearChecked?(card: Card): boolean;
   /** Spotify device for full songs in this room, or null (previews) */
   speaker(room: string): { deviceId: string; deviceName: string } | null;
   play(room: string, deviceId: string, card: Card): Promise<void>;
@@ -41,6 +43,8 @@ export interface Services {
   pause(room: string): Promise<void>;
 }
 
+/** Cards looked at when drawing, to prefer one whose year is already checked */
+const DRAW_LOOKAHEAD = 8;
 /** Songs drawn again per turn when Spotify can't play them */
 const MAX_REPLACEMENTS = 2;
 /**
@@ -231,7 +235,7 @@ export function createRules(services: Services) {
       return state;
     }
 
-    const card = state.deck.shift();
+    const card = drawCard(state);
     if (!card) return finishByDeck(state, ctx);
     const seconds = state.config.turnSeconds;
     state.turn = {
@@ -253,6 +257,21 @@ export function createRules(services: Services) {
     startAudio(state, ctx, hadSpeaker);
     askYear(state, ctx);
     return state;
+  }
+
+  /**
+   * Next card: one of the next few whose year MusicBrainz already checked, if there is one.
+   * When MusicBrainz is busy, an unchecked card can carry a re-release year (a 1977 song as
+   * 2020), so a checked one is the safer pick; the order of the deck is otherwise kept.
+   */
+  function drawCard(state: HitsterState): Card | undefined {
+    const look = Math.min(state.deck.length, DRAW_LOOKAHEAD);
+    if (services.yearChecked) {
+      for (let i = 0; i < look; i++) {
+        if (services.yearChecked(state.deck[i])) return state.deck.splice(i, 1)[0];
+      }
+    }
+    return state.deck.shift();
   }
 
   /** Original year of the card in play (MusicBrainz, urgent); comes back as a 'year' action */

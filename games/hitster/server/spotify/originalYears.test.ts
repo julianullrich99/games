@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Card } from '../../shared/types';
-import { OriginalYears, earliestYear } from './originalYears';
+import { OriginalYears, earliestGroupYear, earliestYear } from './originalYears';
 
 function recording(title: string, artist: string, date: string, score = 100) {
   return { score, title, 'first-release-date': date, 'artist-credit': [{ name: artist, artist: { name: artist } }] };
@@ -10,18 +10,29 @@ function card(title: string, artist: string, releaseYear: number): Card {
   return { trackId: title, title, artist, releaseYear, previewUrl: '', albumArt: '' };
 }
 
-/** Fake MusicBrainz: answers per song title, records the order of requests. */
-function fakeMusicBrainz(answers: Record<string, Array<{ status: number; body?: unknown }>>) {
+/**
+ * Fake MusicBrainz: answers per song title, records the order of recording searches.
+ * Release-group searches answer from `groups` (none by default), so the recordings are asked.
+ */
+function fakeMusicBrainz(answers: Record<string, Array<{ status: number; body?: unknown }>>, groups: Record<string, Array<{ status: number; body?: unknown }>> = {}) {
   const asked: string[] = [];
+  const askedGroups: string[] = [];
   const fn = (async (input: RequestInfo | URL) => {
     const query = new URL(String(input)).searchParams.get('query') ?? '';
+    const group = query.match(/releasegroup:"([^"]*)"/)?.[1];
+    if (group !== undefined) {
+      askedGroups.push(group);
+      const queue = groups[group] ?? [{ status: 200, body: { 'release-groups': [] } }];
+      const next = queue.length > 1 ? queue.shift()! : queue[0];
+      return new Response(next.body === undefined ? null : JSON.stringify(next.body), { status: next.status });
+    }
     const title = query.match(/recording:"([^"]*)"/)?.[1] ?? '';
     asked.push(title);
     const queue = answers[title] ?? [{ status: 200, body: { recordings: [] } }];
     const next = queue.length > 1 ? queue.shift()! : queue[0];
     return new Response(next.body === undefined ? null : JSON.stringify(next.body), { status: next.status });
   }) as typeof fetch;
-  return { fn, asked };
+  return { fn, asked, askedGroups };
 }
 
 const noSleep = async () => {};
@@ -58,7 +69,30 @@ describe('earliestYear', () => {
   });
 });
 
+describe('earliestGroupYear', () => {
+  it('finds the original single among re-releases', () => {
+    const body = { 'release-groups': [
+      recording('Oh, Pretty Woman', 'Roy Orbison', '1964-08-15'),
+      recording('Oh Pretty Woman', 'Roy Orbison', '1999'),
+      recording('Oh, Pretty Woman', 'Van Halen', '1982'),
+    ] };
+    expect(earliestGroupYear(body, 'Oh, Pretty Woman', 'Roy Orbison')).toBe(1964);
+  });
+});
+
 describe('OriginalYears', () => {
+  it('asks release groups first and only searches recordings when none match', async () => {
+    const mb = fakeMusicBrainz(
+      { 'Stayin Alive': [{ status: 200, body: { recordings: [recording('Stayin Alive', 'Bee Gees', '2007')] } }] },
+      { 'Stayin Alive': [{ status: 200, body: { 'release-groups': [recording("Stayin' Alive", 'Bee Gees', '1977-12'), recording('Stayin Alive (Remastered)', 'Bee Gees', '2020')] } }] },
+    );
+    const years = new OriginalYears('test', mb.fn, noSleep);
+    expect(await years.lookup(card('Stayin Alive - Remastered 2007', 'Bee Gees', 2020), true)).toBe(1977);
+    expect(mb.asked).toEqual([]);
+    expect(mb.askedGroups).toEqual(['Stayin Alive']);
+  });
+
+
   it('looks a song up once and serves it from the cache afterwards', async () => {
     const mb = fakeMusicBrainz({ Africa: [{ status: 200, body: { recordings: [recording('Africa', 'Toto', '1982-04')] } }] });
     const years = new OriginalYears('test', mb.fn, noSleep);

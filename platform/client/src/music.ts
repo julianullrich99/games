@@ -14,7 +14,7 @@ export type MusicPref = 'on' | 'off' | 'auto';
 const PREF_KEY = 'games_music';
 const VOLUME_KEY = 'games_music_volume';
 /** Master gain at volume 1 (the voices themselves are quiet: pads at 0.04–0.05, bass 0.16) */
-const MAX_GAIN = 0.5;
+const MAX_GAIN = 1;
 const BPM = 78;
 const BEAT = 60 / BPM;
 const LOOKAHEAD_S = 1.2;

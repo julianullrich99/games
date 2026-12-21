@@ -45,6 +45,7 @@ const services: Services = {
     return fetchEmbedPreviewUrl(card.trackId);
   },
   originalYear: card => originalYears.lookup(card, true),
+  yearChecked: card => originalYears.known(card) !== undefined,
   speaker: audio.speaker,
   play: audio.play,
   verify: audio.verify,

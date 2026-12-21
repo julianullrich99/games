@@ -1,0 +1,127 @@
+{
+  "tracks": {
+    "herd": {
+      "bpm": 116,
+      "bars": 16,
+      "loop": 33.103447,
+      "stems": {
+        "base": {
+          "file": "herd-base.mp3",
+          "start": 0.284558,
+          "v": "e1c752aa8f"
+        },
+        "rhythm": {
+          "file": "herd-rhythm.mp3",
+          "start": 0.275057,
+          "v": "bdd7598d0a"
+        },
+        "urgency": {
+          "file": "herd-urgency.mp3",
+          "start": 0.275057,
+          "v": "b195764b1c"
+        }
+      }
+    },
+    "duel": {
+      "bpm": 112,
+      "bars": 16,
+      "loop": 34.285714,
+      "stems": {
+        "base": {
+          "file": "duel-base.mp3",
+          "start": 0.284558,
+          "v": "925bedd745"
+        },
+        "rhythm": {
+          "file": "duel-rhythm.mp3",
+          "start": 0.275057,
+          "v": "f101f12eda"
+        },
+        "urgency": {
+          "file": "duel-urgency.mp3",
+          "start": 0.275057,
+          "v": "18caa0a29e"
+        }
+      }
+    },
+    "bluff": {
+      "bpm": 100,
+      "bars": 16,
+      "loop": 38.4,
+      "stems": {
+        "base": {
+          "file": "bluff-base.mp3",
+          "start": 0.284558,
+          "v": "14916d4c9d"
+        },
+        "rhythm": {
+          "file": "bluff-rhythm.mp3",
+          "start": 0.275057,
+          "v": "ce49d6ae5c"
+        },
+        "urgency": {
+          "file": "bluff-urgency.mp3",
+          "start": 0.275057,
+          "v": "ea5418bf93"
+        }
+      }
+    },
+    "finale": {
+      "bpm": 126,
+      "bars": 16,
+      "loop": 30.47619,
+      "stems": {
+        "base": {
+          "file": "finale-base.mp3",
+          "start": 0.284558,
+          "v": "9621173587"
+        },
+        "rhythm": {
+          "file": "finale-rhythm.mp3",
+          "start": 0.275057,
+          "v": "74e46337b3"
+        },
+        "urgency": {
+          "file": "finale-urgency.mp3",
+          "start": 0.275057,
+          "v": "9e6120a691"
+        }
+      }
+    },
+    "reveal": {
+      "bpm": 96,
+      "bars": 8,
+      "loop": 20,
+      "stems": {
+        "base": {
+          "file": "reveal-base.mp3",
+          "start": 0.284558,
+          "v": "2cbbd242cd"
+        },
+        "rhythm": {
+          "file": "reveal-rhythm.mp3",
+          "start": 0.275057,
+          "v": "64f7ad86c7"
+        }
+      }
+    },
+    "results": {
+      "bpm": 120,
+      "bars": 16,
+      "loop": 32,
+      "stems": {
+        "base": {
+          "file": "results-base.mp3",
+          "start": 0.284558,
+          "v": "258128e3f9"
+        },
+        "rhythm": {
+          "file": "results-rhythm.mp3",
+          "start": 0.275057,
+          "v": "8691a8d10e"
+        }
+      }
+    }
+  },
+  "pad": 0.25
+}

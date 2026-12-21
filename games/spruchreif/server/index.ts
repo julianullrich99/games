@@ -14,6 +14,7 @@ import {
 } from '../shared/types';
 import { createState, needsAction, onAction, onPlayerChange, setServices, start } from './engine';
 import { setupShowServices } from './services';
+import { createMusic } from './music';
 import { PACKS, packInfo, promptsOf } from './packs';
 import { viewFor } from './view';
 
@@ -102,6 +103,14 @@ export default defineGame<SpruchState, SpruchAction, SpruchConfig, SpruchView>({
           const clip = voice.read(req.params.file);
           if (!clip) return res.status(404).json({ error: 'not_found' });
           res.send(clip.body, clip.type, 30 * 24 * 3600);
+        });
+      }
+      const music = createMusic();
+      if (music) {
+        api.route('get', '/music/:file', (req, res) => {
+          const f = music.read(req.params.file);
+          if (!f) return res.status(404).json({ error: 'not_found' });
+          res.send(f.body, f.type, f.maxAge);
         });
       }
     },

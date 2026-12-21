@@ -130,9 +130,9 @@ describe('spruchreif game', () => {
       .act('dana', { type: 'submit_answer', promptId: herdId, text: 'Katze' });
     h.tick(); // early end
     expect(h.state.phase).toBe('reveal');
-    expect(h.timers.has('phase')).toBe(false); // waits for the host
+    expect(h.timers.has('phase')).toBe(true); // runs on by itself
     expect(() => h.act('ben', { type: 'host_next' })).toThrow(GameError);
-    h.act('anna', { type: 'host_next' });
+    h.tick();
     expect(h.state.phase).toBe('result');
     expect(h.state.scores).toMatchObject({ anna: 100, ben: 100, cleo: 100, dana: 0 });
     h.tick();
@@ -197,8 +197,8 @@ describe('spruchreif game', () => {
     const before = { ...h.state.scores };
     h.tick();
     expect(h.state.phase).toBe('reveal');
-    expect(h.timers.has('phase')).toBe(false); // screen mode: the host reveals step by step
-    while (h.state.phase === 'reveal') h.act('anna', { type: 'host_next' });
+    expect(h.timers.has('phase')).toBe(true); // one answer after the other, by itself
+    while (h.state.phase === 'reveal') h.tick();
     expect(h.state.phase).toBe('result');
     // truth ×1.5 = 750; fooled 2 × 250 × 1.5 = 750 for both authors; laugh 50 × 1.5 = 75
     expect(h.state.scores.anna - before.anna).toBe(750 + 750);
@@ -275,7 +275,7 @@ describe('spruchreif game', () => {
 });
 
 describe('moderator and AI', () => {
-  afterEach(() => setServices({ ai: null, narrate: null }));
+  afterEach(() => setServices({ ai: null, voice: null }));
 
   const herdSetup = (texts: Record<string, string>) => {
     const h = harness({ rounds: [{ type: 'herd', prompts: 1, multiplier: 1 }] });
@@ -288,7 +288,7 @@ describe('moderator and AI', () => {
   it('herd: the AI jury merges what means the same, then the groups are shown', async () => {
     setServices({
       ai: { groupHerd: async (_q, groups) => [[groups.find(g => g.answer === 'Dackel')!.id, groups.find(g => g.answer === 'Hund')!.id]], decoys: async () => [] },
-      narrate: null,
+      voice: null,
     });
     const { h } = herdSetup({ anna: 'Hund', ben: 'Dackel', cleo: 'Katze', dana: 'Maus' });
     h.tick();
@@ -306,7 +306,7 @@ describe('moderator and AI', () => {
   });
 
   it('herd: without a verdict in time the plain grouping counts, a late verdict is ignored', async () => {
-    setServices({ ai: { groupHerd: async () => [], decoys: async () => [] }, narrate: null });
+    setServices({ ai: { groupHerd: async () => [], decoys: async () => [] }, voice: null });
     const { h } = herdSetup({ anna: 'Hund', ben: 'Dackel', cleo: 'Katze', dana: 'Maus' });
     h.tick();
     const judge = h.timers.get('judge')!;
@@ -320,7 +320,7 @@ describe('moderator and AI', () => {
   });
 
   it('herd: the host can skip the jury', () => {
-    setServices({ ai: { groupHerd: () => new Promise(() => {}), decoys: async () => [] }, narrate: null });
+    setServices({ ai: { groupHerd: () => new Promise(() => {}), decoys: async () => [] }, voice: null });
     const { h } = herdSetup({ anna: 'Hund', ben: 'Hund', cleo: 'Katze', dana: 'Maus' });
     h.tick();
     h.act('anna', { type: 'host_next' });
@@ -330,7 +330,7 @@ describe('moderator and AI', () => {
   });
 
   it('bluff: stand-in lies from the AI fill in for missing lies, never the truth', async () => {
-    setServices({ ai: { groupHerd: async () => [], decoys: async (_q, truth) => [truth, 'Zebra', 'Giraffe'] }, narrate: null });
+    setServices({ ai: { groupHerd: async () => [], decoys: async (_q, truth) => [truth, 'Zebra', 'Giraffe'] }, voice: null });
     const h = harness({ rounds: [{ type: 'bluff', prompts: 1, multiplier: 1 }] });
     h.tick();
     expect(h.runs).toHaveLength(1);
@@ -348,83 +348,75 @@ describe('moderator and AI', () => {
     expect(options.filter(o => o.truth)).toHaveLength(1);
   });
 
-  it('reads prompts and plays a line only while its moment lasts', async () => {
-    setServices({ ai: null, narrate: async line => ({ file: 'x.wav', ms: 2000, text: 'text' in line ? line.text : line.fallback ?? '' }) });
-    const h = harness({ rounds: [{ type: 'mostLikely', prompts: 2, multiplier: 1 }] });
-    await h.settle(); // welcome during the first round intro
-    expect(h.said).toHaveLength(1);
-    expect(h.said[0]).toMatch(/\S/);
-    h.tick(); // → intro: reading the prompt
-    await h.settle();
-    expect(h.said[1]).toMatch(/^Wer würde am ehesten /);
-    h.tick(); // → vote
-    // A line for a moment that has passed stays quiet
-    h.act('system', { type: 'narrate', at: ['0:0:intro:'], hold: false, fit: false, clip: { file: 'y.wav', ms: 1000, text: 'zu spät' } });
-    expect(h.said).not.toContain('zu spät');
-    // With the narrator switched off nothing is asked for
+  /** A voice that knows every text and talks for `ms` */
+  const voice = (ms: number, known: (text: string) => boolean = () => true) => ({
+    clip: (text: string) => (known(text) ? { file: 'x.mp3', ms, text } : null),
+  });
+
+  it('welcomes, explains the round and reads each prompt; the phase lasts while it talks', () => {
+    setServices({ ai: null, voice: voice(2000) });
+    const h = harness({ rounds: [{ type: 'mostLikely', prompts: 2, multiplier: 2 }] });
+    // Welcome, the round's name, how it works, double points
+    expect(h.said).toHaveLength(4);
+    expect(h.said[2]).toContain('Wer von euch würde am ehesten');
+    expect(h.said[3]).toMatch(/doppelt/);
+    expect(h.state.deadline).toBeGreaterThanOrEqual(h.state.talkUntil!);
+    h.tick(); // → intro: the prompt is read
+    expect(h.said[4]).toMatch(/^Wer würde am ehesten .+\?$/);
+    // With the narrator switched off nothing is said
     h.state.config.narrator = false;
-    h.tick();
-    expect(h.runs).toHaveLength(0);
+    const n = h.said.length;
+    h.tick().tick();
+    expect(h.said).toHaveLength(n);
   });
 
-  it('holds an early line until its moment comes', () => {
-    setServices({ ai: null, narrate: async () => ({ file: 'x.wav', ms: 1000, text: '' }) });
-    const h = harness({ rounds: [{ type: 'mostLikely', prompts: 1, multiplier: 1 }] });
-    h.runs.length = 0;
-    h.tick(); // → intro
-    h.act('system', { type: 'narrate', at: ['0:0:result:'], hold: true, fit: false, clip: { file: 'z.wav', ms: 1000, text: 'später' } });
-    expect(h.said).not.toContain('später');
-    h.tick(); // → vote
-    for (const s of seats) h.act(s.id, { type: 'submit_vote', promptId: (h.state.data as { prompt: { id: string } }).prompt.id, optionId: 'anna' });
-    h.tick(); // → reveal
-    expect(h.said).not.toContain('später');
-    h.tick(); // → result
-    expect(h.said).toContain('später');
-    expect(h.state.heldLines).toEqual([]);
+  it('the host skipping ahead cuts the moderator off', () => {
+    setServices({ ai: null, voice: voice(5000) });
+    const h = harness({ rounds: [{ type: 'herd', prompts: 1, multiplier: 1 }] });
+    expect(h.state.talkUntil).not.toBeNull();
+    h.act('anna', { type: 'host_next' });
+    expect(h.cues).toContain('hush');
+    // Only the prompt's reading (said after the cut) is still running
+    expect(h.state.talkUntil).toBeLessThanOrEqual(h.state.deadline!);
   });
 
-  it('waits for the moderator: no early end while reading, the welcome sets the intro length', async () => {
-    setServices({ ai: null, narrate: async line => ({ file: 'x.wav', ms: 6000, text: 'text' in line ? line.text : line.fallback ?? '' }) });
+  it('a text without a clip stays silent', () => {
+    setServices({ ai: null, voice: voice(1000, () => false) });
+    const h = harness({ rounds: [{ type: 'herd', prompts: 1, multiplier: 1 }] });
+    expect(h.said).toEqual([]);
+    expect(h.state.talkUntil).toBeNull();
+  });
+
+  it('waits for the moderator: no early end while reading', () => {
+    setServices({ ai: null, voice: voice(6000) });
     const h = harness({ rounds: [{ type: 'mostLikely', prompts: 1, multiplier: 1 }] });
-    const t0 = h.state.deadline!;
-    await h.settle(); // welcome: 6 s of talking
-    expect(h.said).toHaveLength(1);
-    expect(h.state.deadline).toBeLessThan(t0);
-    expect(h.state.deadline! - h.state.talkUntil!).toBe(400);
-    h.tick();
-    await h.settle(); // reading the prompt
-    h.tick(); // → vote
+    h.state.talkUntil = null; // the welcome is over (the harness doesn't move the clock on ticks)
+    h.tick(); // → intro, reading
+    h.tick(); // → vote: the reading (6 s) still runs
     const id = (h.state.data as { prompt: { id: string } }).prompt.id;
     for (const s of seats) h.act(s.id, { type: 'submit_vote', promptId: id, optionId: 'anna' });
     // Everyone voted, but the reading still runs: no early end before it's over
     expect(h.state.deadline).toBeGreaterThanOrEqual(h.state.talkUntil!);
   });
 
-  it('duel: readings are prepared during input and play with their duel; the result waits for the comment', async () => {
-    setServices({ ai: null, narrate: async line => {
-      if (!('text' in line)) throw new Error('nothing to say');
-      return { file: 'x.wav', ms: 3000, text: line.text };
-    } });
+  it('duel: each vote reads its prompt and asks to vote; names and answers are never read', () => {
+    setServices({ ai: null, voice: voice(1500) });
     const h = harness({ rounds: [{ type: 'duel', prompts: 1, multiplier: 1 }], narrator: true });
-    await h.settle();
     h.tick().tick(); // → input
     const d = () => (h.state.data?.kind === 'duel' ? h.state.data : null)!;
     for (const duel of d().duels) {
       h.act(duel.a, { type: 'submit_answer', promptId: duel.id, text: `A von ${duel.a}` });
       h.act(duel.b, { type: 'submit_answer', promptId: duel.id, text: `B von ${duel.b}` });
     }
+    const before = h.said.length;
     h.tick();
     expect(h.state.phase).toBe('vote');
-    const before = h.said.length;
-    await h.settle();
-    // Only the first duel's reading plays now, the others wait
-    expect(h.said.length).toBe(before + 1);
-    expect(h.state.heldLines.length).toBe(d().duels.length - 1);
-    h.tick(); // → result: waits for a comment that never comes (no AI), then goes on quickly
-    expect(h.state.phase).toBe('result');
-    await h.settle();
-    expect(h.state.deadline! - h.state.talkUntil!).toBeLessThanOrEqual(1000);
-    h.tick(); // → vote of duel 2: its held reading plays
     expect(h.said.length).toBe(before + 2);
+    expect(h.said[before]).toBe(d().duels[0].prompt.spoken);
+    for (const id of ['anna', 'ben', 'cleo', 'dana']) {
+      for (const line of h.said) expect(line).not.toContain(id[0].toUpperCase() + id.slice(1));
+      for (const line of h.said) expect(line).not.toContain(`von ${id}`);
+    }
   });
+
 });

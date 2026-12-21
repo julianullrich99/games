@@ -45,30 +45,30 @@ export const LIMITS = {
 } as const;
 
 export const DEFAULT_ROUNDS: RoundConfig[] = [
-  { type: 'herd', prompts: 3, multiplier: 1 },
+  { type: 'herd', prompts: 2, multiplier: 1 },
   { type: 'duel', prompts: 1, multiplier: 1 },
-  { type: 'bluff', prompts: 3, multiplier: 1.5 },
-  { type: 'mostLikely', prompts: 4, multiplier: 2 },
+  { type: 'bluff', prompts: 2, multiplier: 1.5 },
+  { type: 'mostLikely', prompts: 3, multiplier: 2 },
 ];
 
 export const MAX_LEN = { herd: 30, duel: 80, bluff: 40 } as const;
 
-/** Base durations in ms (input / vote phases are multiplied by timerScale) */
+/**
+ * Base durations in ms (input / vote phases are multiplied by timerScale). Kept short on purpose:
+ * the show should feel snappy; phases also end early once everyone is done, and never cut the
+ * moderator off (they wait for the line that is playing).
+ */
 export const MS = {
-  herd: { intro: 4000, input: 30000, result: 5000 },
-  duel: { intro: 4000, input: 90000, vote: 20000, result: 6000, whoWroteIt: 15000, authors: 12000 },
-  bluff: { intro: 5000, input: 45000, vote: 30000, result: 5000, revealStep: 4000 },
-  mostLikely: { intro: 3000, vote: 20000, reveal: 8000, result: 5000 },
+  herd: { intro: 2500, input: 25000, reveal: 2500, result: 3500 },
+  duel: { intro: 2500, input: 70000, vote: 15000, result: 4500, whoWroteIt: 12000, authors: 8000 },
+  bluff: { intro: 3000, input: 35000, vote: 20000, result: 4000, revealStep: 3000 },
+  mostLikely: { intro: 2000, vote: 15000, reveal: 5500, result: 3500 },
   /** Grace after everyone is done */
-  early: 1500,
+  early: 800,
   /** Disconnected longer than this → inactive (no new duels) */
   away: 120_000,
   /** Shown before the first prompt of a round */
-  roundIntro: 4000,
-  /** First round intro with the moderator on: room for the welcome */
-  welcome: 15000,
-  /** Duel result with the moderator on: longest wait for the comment (then as long as it talks) */
-  duelTalk: 12000,
+  roundIntro: 7000,
   /** herd: longest wait for the AI to group answers before the plain grouping is used */
   judging: 8000,
 } as const;
@@ -120,6 +120,8 @@ export interface PackInfo {
 export interface Prompt {
   id: string;
   text: string;
+  /** How the moderator reads it (from the pack text; {player} can't be voiced) */
+  spoken?: string;
   /** bluff only */
   truth?: string;
   accept?: string[];
@@ -269,6 +271,8 @@ export interface SpruchState {
   heldLines: Array<{ at: string; clip: NarrationClip; fit: boolean }>;
   /** Server time until the moderator talks: phases don't end before (talking isn't cut off) */
   talkUntil: number | null;
+  /** The moderator's latest lines: a pool picks a line not said lately */
+  recentLines?: string[];
 }
 
 /** A spoken moderator line, ready to play */

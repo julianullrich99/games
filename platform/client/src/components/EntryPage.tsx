@@ -119,11 +119,11 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
             {openRooms.map(r => {
               const gt = r.gameId ? gameT(r.gameId) : null;
               return (
-                <li key={r.code}>
+                <li key={r.code} className="flex items-stretch gap-2">
                   <button
                     disabled={busy}
                     onClick={() => joinRoom(r.code)}
-                    className="flex w-full items-center gap-3 rounded-2xl border-2 border-ink bg-night-700 p-3 text-left shadow-hard-sm transition hover:bg-night-600 active:translate-y-[2px] active:shadow-none disabled:opacity-40"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-ink bg-night-700 p-3 text-left shadow-hard-sm transition hover:bg-night-600 active:translate-y-[2px] active:shadow-none disabled:opacity-40"
                   >
                     {r.gameId ? <GameIcon id={r.gameId} size={40} /> : <Avatar name={r.host} size={40} />}
                     <span className="min-w-0 flex-1">
@@ -137,6 +137,10 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
                     </span>
                     <span className="font-display text-sm tracking-widest text-ink/50">{r.code}</span>
                   </button>
+                  <a href={`/?tv=${encodeURIComponent(r.code)}`} title={t('open_tv')} aria-label={`${t('open_tv')} ${r.code}`}
+                    className="flex shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-ink bg-night-700 px-3 text-2xl shadow-hard-sm transition hover:bg-night-600 active:translate-y-[2px] active:shadow-none">
+                    📺<span className="text-[10px] font-bold uppercase tracking-wide text-ink/60">TV</span>
+                  </a>
                 </li>
               );
             })}

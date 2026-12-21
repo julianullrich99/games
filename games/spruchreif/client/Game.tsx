@@ -4,27 +4,26 @@ import {
   DoneChips,
   EndScreen,
   GapText,
-  RoundLine,
   Scoreboard,
-  Stage,
   Timer,
   Who,
   lastPoints,
-  promptText,
   useNow,
   type Props,
 } from './parts';
 import type { ShowSound } from './sound';
+import { ShowStage, useShowBody } from './show';
 import { useShowAudio } from './useShowAudio';
 
 type Send = (action: SpruchAction) => Promise<string | null>;
 
 export default function Game(props: Props) {
-  const { view, players, t, serverTime, admin, me } = props;
+  const { view, players, t, serverTime, me } = props;
   const sound = useShowAudio(props, 'phone');
   const now = useNow(serverTime);
   const [error, setError] = useState<string | null>(null);
   const phones = view.screenMode === 'phones';
+  useShowBody(view);
 
   // A fresh phase: old errors are gone
   useEffect(() => setError(null), [view.round, view.step, view.phase]);
@@ -42,9 +41,9 @@ export default function Game(props: Props) {
 
   if (view.phase === 'over') {
     return (
-      <div className="sr flex flex-col gap-4">
+      <div className="sr sr-on-dark flex flex-col gap-4">
         <EndScreen view={view} players={players} t={t} />
-        <SoundRow sound={sound} t={t} voice={view.screenMode === 'phones' && !!me && view.musicBy === me} />
+        <Extras {...props} send={send} sound={sound} />
       </div>
     );
   }
@@ -56,37 +55,55 @@ export default function Game(props: Props) {
   const actionCoversStage = showAction && me !== null && view.players.some(p => p.id === me) && ['input', 'vote', 'whoWroteIt'].includes(view.phase);
 
   return (
-    <div className="sr flex flex-col gap-4 pb-8">
-      <div className="flex flex-col gap-2">
-        <RoundLine view={view} t={t} />
-        <Timer view={view} now={now} t={t} />
-      </div>
+    <div className="sr sr-on-dark flex flex-col gap-4 pb-8">
+      <Timer view={view} now={now} t={t} />
 
       {view.paused && (
-        <div className="sr-card px-4 py-3 text-sm" style={{ background: 'rgba(239,91,76,0.18)' }}>
+        <div className="sr-card px-4 py-3 text-sm" style={{ background: '#ffe1dc' }}>
           {view.paused.reason === 'players' ? t('paused_players') : t('paused')}
         </div>
       )}
 
       {showAction ? action : null}
 
-      {phones ? (
-        actionCoversStage ? null : <Stage view={view} players={players} t={t} now={now} />
-      ) : !hasAction && view.phase !== 'input' ? (
-        <div className="sr-stage flex flex-col items-center gap-2 px-6 py-8 text-center">
-          <span className="sr-display text-2xl sr-mustard">{t('look_at_screen')}</span>
-          {promptText(view, t) && <span className="sr-muted">{view.data?.kind === 'bluff' ? <GapText text={view.data.text} fill={view.data.truth} /> : promptText(view, t)}</span>}
-        </div>
-      ) : null}
+      {/* Everything the TV shows is on the phone too (smaller), unless the phone is busy asking for input */}
+      {actionCoversStage ? null : <ShowStage view={view} players={players} t={t} now={now} />}
 
       {['input', 'vote', 'whoWroteIt'].includes(view.phase) && <DoneChips view={view} players={players} t={t} />}
-
-      {(view.phase === 'result' || view.phase === 'authors') && (phones || me) && (
+      {(phones ? (view.phase === 'result' || view.phase === 'authors') : showScores(view)) && (
         <Scoreboard view={view} players={players} t={t} delta={lastPoints(view)} />
       )}
 
-      {admin && <HostPanel {...props} send={send} />}
-      <SoundRow sound={sound} t={t} voice={view.screenMode === 'phones' && !!me && view.musicBy === me} />
+      <Extras {...props} send={send} sound={sound} />
+    </div>
+  );
+}
+
+/** Same moments as the TV: at the end of a round (duels: with the authors) */
+function showScores(view: Props['view']): boolean {
+  const duel = view.rounds[view.round]?.type === 'duel';
+  return (view.phase === 'result' && view.step === view.steps - 1 && !duel) || view.phase === 'authors';
+}
+
+/** Everything rarely needed, folded away: sound levels, and the host's controls */
+function Extras(props: Props & { send: Send; sound: ShowSound }) {
+  const { view, t, admin, me, sound } = props;
+  const [open, setOpen] = useState(false);
+  // Only the phone that plays the show (no TV) has a narrator level; everything else is the host's
+  const voice = view.screenMode === 'phones' && !!me && view.musicBy === me;
+  const host = admin && view.phase !== 'over';
+  if (!voice && !host) return null;
+  return (
+    <div className="mt-4 flex flex-col items-center gap-3">
+      <button type="button" className="sr-chip px-4 py-2 text-sm" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        ⚙ {host ? t('host') : t('sound_settings')} {open ? '▴' : '▾'}
+      </button>
+      {open && (
+        <div className="flex w-full flex-col gap-3">
+          {voice && <div className="sr-card flex flex-col gap-1 p-3"><SoundRow sound={sound} t={t} /></div>}
+          {host && <HostPanel {...props} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -186,6 +203,7 @@ function TextForm({ title, prompt, placeholder, max, saved, error, t, onSend }: 
           <button type="button" className="sr-btn sr-btn-secondary sr-btn-small" onClick={() => { setText(saved ?? ''); setEditing(true); }}>{t('change')}</button>
         </div>
       )}
+      {!editing && <span className="text-center text-sm font-bold sr-muted">{t('sent_wait')}</span>}
     </div>
   );
 }
@@ -270,7 +288,7 @@ function BluffVote({ d, view, t, send, error }: Props & { d: BluffView; send: Se
               {o.mine && <span className="mt-1 block text-xs sr-muted">{t('bluff_your_lie')}</span>}
             </button>
             {!o.mine && (
-              <button type="button" aria-pressed={laughed} aria-label="😂" className="sr-option w-14 shrink-0 text-center text-2xl"
+              <button type="button" aria-pressed={laughed} aria-label="😂" className="sr-option flex w-14 shrink-0 items-center justify-center text-2xl"
                 style={{ padding: 0, background: laughed ? 'rgba(246,196,69,0.25)' : undefined, filter: laughed ? 'none' : 'grayscale(0.8)' }}
                 onClick={() => void send({ type: 'toggle_laugh', promptId: d.promptId, optionId: o.id })}>😂</button>
             )}
@@ -370,24 +388,13 @@ function HostPanel({ view, t, send, players }: Props & { send: Send }) {
   );
 }
 
-function SoundRow({ sound, t, voice }: { sound: ShowSound; t: Props['t']; voice: boolean }) {
-  const [v, setV] = useState(sound.effectsVolume());
+function SoundRow({ sound, t }: { sound: ShowSound; t: Props['t'] }) {
   const [vv, setVv] = useState(sound.voiceLevel());
   return (
-    <div className="flex flex-col gap-1">
-      <label className="flex items-center gap-3 px-1 text-sm sr-muted">
-        <span className="w-16">{t('sfx_volume')}</span>
-        <input type="range" min={0} max={1} step={0.05} value={v} className="flex-1 accent-[#ff8a7a]"
-          onChange={e => { const n = Number(e.target.value); setV(n); sound.setEffectsVolume(n); }}
-          onPointerUp={() => sound.ui('vote')} />
-      </label>
-      {voice && (
-        <label className="flex items-center gap-3 px-1 text-sm sr-muted">
-          <span className="w-16">{t('voice_volume')}</span>
-          <input type="range" min={0} max={1} step={0.05} value={vv} className="flex-1 accent-[#ff8a7a]"
-            onChange={e => { const n = Number(e.target.value); setVv(n); sound.setVoiceLevel(n); }} />
-        </label>
-      )}
-    </div>
+    <label className="flex items-center gap-3 px-1 text-sm sr-muted">
+      <span className="w-16">{t('voice_volume')}</span>
+      <input type="range" min={0} max={1} step={0.05} value={vv} className="flex-1 accent-[#ff8a7a]"
+        onChange={e => { const n = Number(e.target.value); setVv(n); sound.setVoiceLevel(n); }} />
+    </label>
   );
 }

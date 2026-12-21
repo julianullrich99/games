@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import '@fontsource/permanent-marker/latin-400.css';
 import type { ClientGame } from '@games/shared';
 import type { SpruchAction, SpruchConfig, SpruchView } from '../shared/types';
 import { messages } from './messages';

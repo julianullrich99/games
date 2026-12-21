@@ -5,6 +5,7 @@ import { TvScreen } from './components/TvScreen';
 import { useI18n } from './i18n';
 import { lastRoom, roomClient } from './socket/roomClient';
 import { useRoom } from './socket/useRoom';
+import { useWakeLock } from './useWakeLock';
 
 const params = new URLSearchParams(window.location.search);
 const tvCode = params.get('tv')?.toUpperCase() ?? null;
@@ -18,6 +19,8 @@ function clearParams() {
 export default function App() {
   const snap = useRoom();
   const { t } = useI18n();
+  // Keep the screen on: the TV always, phones while in a room
+  useWakeLock(snap.mode === 'tv' || (snap.mode === 'player' && !!snap.room));
   const [booting, setBooting] = useState(() => !!tvCode || (!!lastRoom() && (!joinCode || joinCode === lastRoom()!.code)));
 
   useEffect(() => {

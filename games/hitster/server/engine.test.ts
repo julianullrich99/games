@@ -82,6 +82,15 @@ describe('hitster rules', () => {
     expect(state.turn?.activeId).toBe('b');
   });
 
+  it('draws a card whose year is already checked before unchecked ones', () => {
+    const checked = new Set(['t2000-Song 2000']);
+    const picky = createRules({ ...base, yearChecked: c => checked.has(c.trackId) });
+    const state = createState(players, null, config(), [card(1970), card(1990), card(1980), card(2000), card(2010)], () => 0.5);
+    const started = picky.start(state, fakeCtx().ctx);
+    expect(started.turn?.card?.releaseYear).toBe(2000);
+    expect(started.deck.map(c => c.releaseYear)).toEqual([1980, 2010]);
+  });
+
   it('rejects actions from the wrong player', () => {
     const { state } = game([card(1980), card(2000)]);
     expect(() => act(state, 'b', { type: 'place', position: 0 })).toThrow(GameError);

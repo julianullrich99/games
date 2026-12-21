@@ -5,15 +5,21 @@ import { cleanTrackTitle } from './labels';
  * Original release years from MusicBrainz.
  *
  * Spotify dates a track by the album it sits on, so an old song on a later compilation or
- * re-release shows that later year ("Rama Lama Ding Dong" 1978 → 2013 on Spotify). MusicBrainz
- * keeps the first release date per recording. We take the earliest date among recordings with
- * the same title and artist, and only ever move a card's year *back* (never later).
+ * re-release shows that later year ("Rama Lama Ding Dong" 1978 → 2013 on Spotify). We ask
+ * MusicBrainz for release groups (singles, albums) with the song's title by the artist first:
+ * the original single is one of them ("Oh, Pretty Woman" 1964). Searching recordings alone is not
+ * enough for famous songs: they have hundreds of recordings (remasters, live, compilations) and
+ * the 50 best-scored often don't include the original. Only when no release group matches do
+ * we fall back to recordings. A card's year only ever moves *back* (never later).
  *
  * MusicBrainz allows about one request per second per client and wants a contact in the
  * User-Agent, so lookups run one at a time through a queue and every result is cached in memory.
  */
 
 const SEARCH_URL = 'https://musicbrainz.org/ws/2/recording';
+const GROUP_URL = 'https://musicbrainz.org/ws/2/release-group';
+/** Part of the cache key: bumped when the lookup changed, so years found the old way are asked again */
+const KEY_VERSION = 'v2';
 /** MusicBrainz' rate limit is 1 request/s — it still throttles at that pace, so stay under it */
 const MIN_INTERVAL_MS = 1500;
 /** After a 503 (throttled), wait this long before trying again; doubles each time */
@@ -30,6 +36,15 @@ type FetchFn = typeof fetch;
 /** A year, null = MusicBrainz doesn't know the song, undefined = couldn't ask (throttled, offline) */
 export type YearResult = number | null | undefined;
 type Sleep = (ms: number) => Promise<void>;
+
+interface ReleaseGroupSearch {
+  'release-groups'?: Array<{
+    score?: number;
+    title?: string;
+    'first-release-date'?: string;
+    'artist-credit'?: Array<{ name?: string; artist?: { name?: string } }>;
+  }>;
+}
 
 interface RecordingSearch {
   recordings?: Array<{
@@ -55,16 +70,18 @@ function firstArtist(artist: string): string {
 }
 
 function cacheKey(title: string, artist: string): string {
-  return `${norm(cleanTrackTitle(title))}|${norm(firstArtist(artist))}`;
+  return `${KEY_VERSION}|${norm(cleanTrackTitle(title))}|${norm(firstArtist(artist))}`;
 }
 
-/** Earliest first-release year among recordings that are this song by this artist. */
-export function earliestYear(body: RecordingSearch, title: string, artist: string): number | null {
+type Hit = { score?: number; title?: string; 'first-release-date'?: string; 'artist-credit'?: Array<{ name?: string; artist?: { name?: string } }> };
+
+/** Earliest year among search hits that are this title by this artist */
+function earliestOf(hits: Hit[], title: string, artist: string): number | null {
   const wantedTitle = norm(cleanTrackTitle(title));
   const wantedArtist = norm(firstArtist(artist));
   if (!wantedTitle || !wantedArtist) return null;
   let earliest: number | null = null;
-  for (const r of body.recordings ?? []) {
+  for (const r of hits) {
     if ((r.score ?? 0) < MIN_SCORE || !r.title) continue;
     if (norm(cleanTrackTitle(r.title)) !== wantedTitle) continue;
     const credits = (r['artist-credit'] ?? []).flatMap(c => [c.name ?? '', c.artist?.name ?? '']).map(norm);
@@ -79,6 +96,16 @@ export function earliestYear(body: RecordingSearch, title: string, artist: strin
     if (earliest === null || year < earliest) earliest = year;
   }
   return earliest;
+}
+
+/** Earliest first-release year among release groups (singles, albums) named like the song */
+export function earliestGroupYear(body: ReleaseGroupSearch, title: string, artist: string): number | null {
+  return earliestOf(body['release-groups'] ?? [], title, artist);
+}
+
+/** Earliest first-release year among recordings that are this song by this artist. */
+export function earliestYear(body: RecordingSearch, title: string, artist: string): number | null {
+  return earliestOf(body.recordings ?? [], title, artist);
 }
 
 interface Job {
@@ -184,43 +211,53 @@ export class OriginalYears {
   private async fetchYear(job: Job): Promise<YearResult> {
     const title = cleanTrackTitle(job.title).replace(/"/g, '');
     const artist = firstArtist(job.artist).replace(/"/g, '');
-    const params = new URLSearchParams({
-      query: `recording:"${title}" AND artist:"${artist}"`,
-      fmt: 'json',
-      limit: '50',
-    });
+    const query = (field: string) => new URLSearchParams({ query: `${field}:"${title}" AND artist:"${artist}"`, fmt: 'json', limit: '50' });
     const started = Date.now();
     const what = `"${title}" – ${artist}`;
+    const groups = await this.request<ReleaseGroupSearch>(`${GROUP_URL}?${query('releasegroup')}`, what);
+    if (groups === undefined) return undefined;
+    let year = earliestGroupYear(groups, job.title, job.artist);
+    let via = 'release groups';
+    if (year === null) {
+      // Album tracks never released on their own: look at the recordings
+      const recordings = await this.request<RecordingSearch>(`${SEARCH_URL}?${query('recording')}`, what);
+      if (recordings === undefined) return undefined;
+      year = earliestYear(recordings, job.title, job.artist);
+      via = 'recordings';
+    }
+    console.log(`[MusicBrainz] ${what}: ${year ?? 'no match'} (${year === null ? 'nothing found' : via}, ${Date.now() - started}ms${job.urgent ? ', urgent' : ''})`);
+    return year;
+  }
+
+  /** One search, paced and retried while MusicBrainz is busy; undefined = couldn't ask */
+  private async request<T>(url: string, what: string): Promise<T | undefined> {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const wait = this.lastRequestAt + MIN_INTERVAL_MS - Date.now();
       if (wait > 0) await this.sleep(wait);
       this.lastRequestAt = Date.now();
       try {
-        const res = await this.fetchFn(`${SEARCH_URL}?${params}`, {
+        const res = await this.fetchFn(url, {
           headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
         if (res.status === 503 || res.status === 429) {
-          console.warn(`[MusicBrainz] ${what}: throttled (${res.status}), attempt ${attempt}/${MAX_ATTEMPTS}`);
-          await this.sleep(THROTTLE_BACKOFF_MS * 2 ** (attempt - 1));
+          // MusicBrainz sheds load for everyone when it's busy ("x-ratelimit-zone: global/search")
+          const retryAfter = Number(res.headers?.get?.('retry-after')) * 1000;
+          console.warn(`[MusicBrainz] ${what}: busy (${res.status}), attempt ${attempt}/${MAX_ATTEMPTS}`);
+          await this.sleep(Math.max(retryAfter || 0, THROTTLE_BACKOFF_MS * 2 ** (attempt - 1)));
           continue;
         }
         if (!res.ok) {
           console.warn(`[MusicBrainz] ${what}: HTTP ${res.status} — no year`);
           return undefined;
         }
-        const body = (await res.json()) as RecordingSearch;
-        const year = earliestYear(body, job.title, job.artist);
-        console.log(
-          `[MusicBrainz] ${what}: ${year ?? 'no match'} (${body.recordings?.length ?? 0} recordings, ${Date.now() - started}ms${job.urgent ? ', urgent' : ''})`,
-        );
-        return year;
+        return (await res.json()) as T;
       } catch (err) {
         console.warn(`[MusicBrainz] ${what}: ${err instanceof Error ? err.message : err} — no year`);
         return undefined;
       }
     }
-    console.warn(`[MusicBrainz] ${what}: still throttled after ${MAX_ATTEMPTS} attempts — will retry later`);
+    console.warn(`[MusicBrainz] ${what}: still busy after ${MAX_ATTEMPTS} attempts — will retry later`);
     return undefined;
   }
 }

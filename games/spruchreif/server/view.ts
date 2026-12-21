@@ -119,7 +119,7 @@ function duelView(state: SpruchState, d: DuelData, me: PlayerId | null): DuelVie
 function bluffView(state: SpruchState, d: BluffData, me: PlayerId | null): BluffView {
   const phase = state.phase;
   const voting = phase === 'vote' || phase === 'reveal' || phase === 'result';
-  const shownIds = phase === 'result' ? d.order : phase === 'reveal' ? d.order.slice(0, d.revealed) : [];
+  const shownIds = phase === 'result' ? d.options.map(o => o.id) : phase === 'reveal' ? d.order.slice(0, d.revealed) : [];
   const laughs = new Map<string, number>();
   for (const list of Object.values(d.laughs)) for (const id of list) laughs.set(id, (laughs.get(id) ?? 0) + 1);
   const truthShown = d.options.some(o => o.truth && shownIds.includes(o.id));

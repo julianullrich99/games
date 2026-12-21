@@ -48,7 +48,7 @@ export function MusicToggle({ big = false, room = null, isAdmin = false, tv = fa
         </svg>
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 flex w-64 flex-col gap-3 rounded-2xl bg-night-800 p-4 text-left text-sm shadow-2xl ring-1 ring-ink/10">
+        <div className={`${big ? 'absolute right-0 top-full mt-2 w-64' : 'fixed inset-x-3 top-16 mx-auto max-w-xs sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-64'} z-50 flex flex-col gap-3 rounded-2xl bg-night-800 p-4 text-left text-sm shadow-2xl ring-1 ring-ink/10`}>
           <button
             type="button"
             className={`btn btn-small ${on ? 'bg-accent text-ink' : 'bg-night-600'}`}

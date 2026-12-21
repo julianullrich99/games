@@ -243,7 +243,8 @@ anna.s.emit('game:end');
 await until(() => anna.room?.status === 'lobby', 'lobby again');
 ok(await anna.ask('game:config', { config: { ...config, rounds: [{ type: 'herd', prompts: 1, multiplier: 1 }] } }), 'config 3');
 ok(await anna.ask('game:start'), 'start 3');
-await until(() => phase() === 'intro', 'intro 3');
+// The round intro runs on its timer: as long as the moderator welcomes and explains (up to ~40 s)
+await until(() => phase() === 'intro', 'intro 3', 60_000);
 await hostNext('intro');
 const deadline = tv.view.deadline;
 ok(await anna.act({ type: 'host_extend', seconds: 30 }), 'extend');

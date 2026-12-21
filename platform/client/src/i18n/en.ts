@@ -76,6 +76,7 @@ export const en: typeof de = {
   back_to_lobby: 'To the lobby',
   back_to_lobby_confirm: 'End the game and go back to the lobby?',
   play_again: 'Back to the lobby',
+  play_again_same: 'Play again',
   your_turn: "You're up",
   is_turn: "{name}'s turn",
   pass_to: 'Pass the phone to {name}',

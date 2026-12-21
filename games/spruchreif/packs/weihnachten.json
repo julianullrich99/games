@@ -93,7 +93,15 @@
       { "q": "„Stille Nacht“ wurde 1818 zum ersten Mal mit ______-Begleitung aufgeführt.", "a": "Gitarre", "accept": ["Gitarren"], "decoys": ["Glocken", "Harfe"] },
       { "q": "Lametta wurde ursprünglich aus echtem ______ hergestellt.", "a": "Silber", "decoys": ["Stroh", "Gold"] },
       { "q": "In Island frisst laut Legende eine riesige ______ alle, die zu Weihnachten keine neue Kleidung bekommen.", "a": "Katze", "accept": ["Weihnachtskatze"], "decoys": ["Ziege", "Robbe"] },
-      { "q": "Laut Guinness ist die meistverkaufte Single aller Zeiten das Weihnachtslied „______“.", "a": "White Christmas", "decoys": ["Last Christmas", "Feliz Navidad"] }
+      { "q": "Laut Guinness ist die meistverkaufte Single aller Zeiten das Weihnachtslied „______“.", "a": "White Christmas", "decoys": ["Last Christmas", "Feliz Navidad"] },
+      { "q": "Die ersten künstlichen Weihnachtsbäume wurden in Deutschland aus gefärbten ______ gebaut.", "a": "Gänsefedern", "accept": ["Federn", "Gänsefeder"], "decoys": ["Strohhalmen", "Papierstreifen"] },
+      { "q": "Der Weihnachtsstern ist nach dem ersten US-Botschafter in ______ benannt.", "a": "Mexiko", "decoys": ["Spanien", "Brasilien"] },
+      { "q": "Silvester ist nach einem ______ benannt.", "a": "Papst", "accept": ["Papst Silvester", "Heiligen", "Silvester I."], "decoys": ["Kaiser", "Komponisten"] },
+      { "q": "Echtes Blei zum Bleigießen darf in der EU seit 2018 nicht mehr ______ werden.", "a": "verkauft", "accept": ["angeboten", "vertrieben"], "decoys": ["erhitzt", "verschenkt"] },
+      { "q": "In Kanada hat der Weihnachtsmann eine eigene Postleitzahl: ______.", "a": "H0H 0H0", "accept": ["HOH OHO", "H0H0H0", "HOHOHO", "Ho Ho Ho"], "decoys": ["N0R 7H1", "X1M 4S5"] },
+      { "q": "Der Silvester-Klassiker „Dinner for One“ ist ausgerechnet in ______ kaum bekannt.", "a": "Großbritannien", "accept": ["England", "UK", "Vereinigtes Königreich", "Britannien"], "decoys": ["Schweden", "Norwegen"] },
+      { "q": "Die Mistel ist ein ______.", "a": "Halbschmarotzer", "accept": ["Schmarotzer", "Parasit", "Halbparasit"], "decoys": ["Moos", "Pilz"] },
+      { "q": "In England machte erst Prinz ______ den geschmückten Weihnachtsbaum populär.", "a": "Albert", "accept": ["Prinz Albert"], "decoys": ["Charles", "Edward"] }
     ]
   }
 }

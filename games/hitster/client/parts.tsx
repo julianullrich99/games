@@ -306,7 +306,7 @@ export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
     return (
       <button key={`gap-${i}`} type="button" aria-pressed={picked} aria-label={where}
         className={`flex w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${picked ? 'hx-slot py-3' : 'py-1.5'}`}
-        style={picked ? { animation: 'none' } : { border: '2px dashed rgba(42,24,48,.28)', color: 'var(--muted)', background: 'rgba(255,243,223,.55)' }}
+        style={picked ? { animation: 'none' } : { border: '2.5px dashed rgba(42,24,48,.6)', color: 'var(--ink)', background: 'rgba(255,243,223,.85)' }}
         onClick={() => { onSlot!(i); navigator.vibrate?.(10); }}>
         {picked ? <><IconCheck /> <span className="hx-display text-lg">{t('here')}</span></> : <span className="text-lg leading-none">+</span>}
       </button>
@@ -318,8 +318,8 @@ export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
     if (interactive) rows.push(gap(i));
     else if (pending === i && !reveal) {
       rows.push(
-        <div key={`pending-${i}`} className="hx-slot flex items-center gap-3 px-3 py-3" style={{ animation: 'none' }}>
-          <span className="hx-display text-2xl">?</span>
+        <div key={`pending-${i}`} className="hx-pending flex items-center justify-center gap-3 px-3 py-3">
+          <span className="hx-display text-4xl leading-none">?</span>
         </div>,
       );
     }
@@ -538,11 +538,11 @@ export function EndScreen({ view, players, t, big = false }: { view: HitsterView
         {showAll ? t('hide_timelines') : t('all_timelines')}
       </button>
       {showAll && (
-        <div className="grid w-full gap-4 text-left sm:grid-cols-2">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-4 text-left sm:grid-cols-2">
           {(coop ? view.entities.filter(e => e.id === COOP) : ranked).map(e => (
-            <div key={e.id}>
-              <div className="mb-2 font-semibold">{coop ? t('mode_cooperative') : e.name}</div>
-              <div className="flex flex-col gap-1.5">{e.cards.map((c, i) => <TimelineCard key={c.trackId + i} card={c} tone={c.trackId === glowId && e.id === view.winner ? 'glow' : undefined} />)}</div>
+            <div key={e.id} className="min-w-0">
+              <div className="mb-2 truncate font-semibold">{coop ? t('mode_cooperative') : e.name}</div>
+              <div className="flex min-w-0 flex-col gap-1.5">{e.cards.map((c, i) => <TimelineCard key={c.trackId + i} card={c} tone={c.trackId === glowId && e.id === view.winner ? 'glow' : undefined} />)}</div>
             </div>
           ))}
         </div>

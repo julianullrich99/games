@@ -57,6 +57,8 @@ function WideTimeline({ cards, pending, reveal }: { cards: Card[]; pending?: num
 
 export default function Tv(props: Props) {
   const { view, players, t, serverTime, audio, request, log, lang } = props;
+  // The songs are the music: the room's background music stays off while Hitster runs
+  useEffect(() => { audio.ownMusic(true); return () => audio.ownMusic(false); }, [audio]);
   useTurnAudio(props);
   const now = useNow(serverTime);
   const turn = view.turn;

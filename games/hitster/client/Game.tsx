@@ -33,6 +33,10 @@ const NO_GUESS: Guess = { title: '', artist: '', year: '' };
 
 export default function Game(props: Props) {
   const { view, me, players, send, sendAs, otherSeats, t, serverTime, audio, admin, request, lang } = props;
+  // The songs are the music: the room's background music stays off while Hitster runs
+  useEffect(() => { audio.ownMusic(true); return () => audio.ownMusic(false); }, [audio]);
+  // The page is the poster on the phone
+  useEffect(() => { document.body.classList.add('hx-show'); return () => document.body.classList.remove('hx-show'); }, []);
   useTurnAudio(props);
   // Whoever connected Spotify may change the audio mid-game too, not only admins
   const { status: audioStatus } = useAudioStatus(request, lang, 30_000);
@@ -236,7 +240,9 @@ export default function Game(props: Props) {
             <div className="font-semibold">{t('is_wrong', { name: activeName })}</div>
             {turn.challengeEnds && (
               <div className="overflow-hidden rounded" style={{ background: 'var(--track-off)' }}>
-                <div key={turn.seq} className="hx-challenge-bar" style={{ animation: `hx-shrink ${Math.max(0, turn.challengeEnds - serverTime())}ms linear forwards` }} />
+                {/* Driven by the same clock as the seconds on the record, so bar and text end together
+                    (a CSS animation whose duration was recomputed on every render ran out early) */}
+                <div className="hx-challenge-bar" style={{ transform: `scaleX(${Math.max(0, Math.min(1, (turn.challengeEnds - now) / CHALLENGE_MS))})`, transition: 'transform 250ms linear' }} />
               </div>
             )}
             {error && <div className="text-sm" style={{ color: 'var(--bad-text)' }}>{error}</div>}
