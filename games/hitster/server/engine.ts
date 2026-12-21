@@ -178,7 +178,9 @@ export function canChallenge(state: HitsterState, player: PlayerId): boolean {
   if (!turn || turn.phase !== 'challenge' || state.config.mode === 'cooperative') return false;
   if (isOnTurn(state, player) || turn.challengers.includes(player)) return false;
   const own = entityOfPlayer(state, player);
-  return own !== null && state.turnOrder.includes(own);
+  if (own === null || !state.turnOrder.includes(own)) return false;
+  // A challenge costs a coin when it's wrong: without one you can't challenge
+  return !state.config.tokensEnabled || (state.tokens[own] ?? 0) >= 1;
 }
 
 function isEntryOnline(state: HitsterState, activeId: string): boolean {

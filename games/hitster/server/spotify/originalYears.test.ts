@@ -97,9 +97,17 @@ describe('OriginalYears', () => {
     const mb = fakeMusicBrainz({ Africa: [{ status: 200, body: { recordings: [recording('Africa', 'Toto', '1982-04')] } }] });
     const years = new OriginalYears('test', mb.fn, noSleep);
     expect(await years.lookup(card('Africa', 'Toto', 2015))).toBe(1982);
-    expect(await years.lookup(card('Africa', 'Toto, Someone', 2015))).toBe(1982);
+    expect(await years.lookup(card('Africa', 'Toto', 2016))).toBe(1982);
     expect(years.known(card('Africa', 'Toto', 2015))).toBe(1982);
     expect(mb.asked).toEqual(['Africa']);
+  });
+
+  it('finds the original artist of a remix listed after the remixer', () => {
+    const body = { 'release-groups': [
+      { score: 100, title: 'Rasputin', 'first-release-date': '1978-08', 'artist-credit': [{ name: 'Boney M.' }] },
+      { score: 100, title: 'Rasputin', 'first-release-date': '2021-03', 'artist-credit': [{ name: 'Majestic' }, { name: 'Boney M.' }] },
+    ] };
+    expect(earliestGroupYear(body, 'Rasputin', 'Majestic, Boney M.')).toBe(1978);
   });
 
   it('only ever moves a year back', () => {

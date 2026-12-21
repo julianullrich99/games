@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { tsImport } from 'tsx/esm/api';
 
+// Keys from the local, gitignored .env (if there is one); the environment wins
+try { process.loadEnvFile(new URL("../.env", import.meta.url)); } catch { /* no .env */ }
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : join(root, 'games/spruchreif/voice');
 const arg = (name, fallback) => {

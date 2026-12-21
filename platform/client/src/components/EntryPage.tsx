@@ -91,6 +91,8 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
           value={name}
           maxLength={20}
           autoComplete="nickname"
+          autoFocus={!!initialCode && !name}
+          onKeyDown={e => { if (e.key === 'Enter' && initialCode) joinRoom(initialCode); }}
           placeholder={t('name_placeholder')}
           onChange={e => setName(e.target.value)}
         />

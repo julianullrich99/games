@@ -112,6 +112,13 @@ describe('hitster rules', () => {
     expect(state.tokens.a).toBe(1);
   });
 
+  it('no coin, no challenge', () => {
+    let { state } = game([card(1980), card(2000)]);
+    state = { ...state, tokens: { ...state.tokens, b: 0 } };
+    state = act(state, 'a', { type: 'place', position: 0 });
+    expect(() => act(state, 'b', { type: 'challenge' })).toThrow(GameError);
+  });
+
   it('naming the song gives a coin in Original, is required in Pro', () => {
     let { state } = game([card(1980, 'Take On Me', 'a-ha'), card(2000)]);
     state = act(state, 'a', { type: 'place', position: 1, guess: { title: 'take on me', artist: 'A-ha' } });

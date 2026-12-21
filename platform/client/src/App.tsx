@@ -3,7 +3,7 @@ import { EntryPage } from './components/EntryPage';
 import { RoomScreen } from './components/RoomScreen';
 import { TvScreen } from './components/TvScreen';
 import { useI18n } from './i18n';
-import { lastRoom, roomClient } from './socket/roomClient';
+import { lastRoom, roomClient, savedName } from './socket/roomClient';
 import { useRoom } from './socket/useRoom';
 import { useWakeLock } from './useWakeLock';
 
@@ -21,11 +21,21 @@ export default function App() {
   const { t } = useI18n();
   // Keep the screen on: the TV always, phones while in a room
   useWakeLock(snap.mode === 'tv' || (snap.mode === 'player' && !!snap.room));
-  const [booting, setBooting] = useState(() => !!tvCode || (!!lastRoom() && (!joinCode || joinCode === lastRoom()!.code)));
+  // A scanned QR code (?join=) goes straight into the room when we know the player's name
+  const quickJoin = !!joinCode && !!savedName().trim() && joinCode !== lastRoom()?.code;
+  const [booting, setBooting] = useState(() => !!tvCode || quickJoin || (!!lastRoom() && (!joinCode || joinCode === lastRoom()!.code)));
 
   useEffect(() => {
     if (tvCode) {
       void roomClient.observe(tvCode).finally(() => setBooting(false));
+      return;
+    }
+    if (quickJoin) {
+      void roomClient.join(joinCode!, savedName().trim()).then(res => {
+        setBooting(false);
+        // Didn't work (room gone, full): the entry page shows the code to try again
+        if (res.ok) clearParams();
+      });
       return;
     }
     const saved = lastRoom();

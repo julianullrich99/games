@@ -57,7 +57,10 @@ export function canChallenge(view: HitsterView, me: string | null): boolean {
   const turn = view.turn;
   if (!turn || !me || turn.phase !== 'challenge' || view.config.mode === 'cooperative') return false;
   if (isMyTurn(view, me) || turn.challengers.includes(me)) return false;
-  return view.myEntity !== null && view.turnOrder.includes(view.myEntity);
+  if (view.myEntity === null || !view.turnOrder.includes(view.myEntity)) return false;
+  // No coin, no challenge
+  const own = view.entities.find(e => e.id === view.myEntity);
+  return !view.config.tokensEnabled || (own?.tokens ?? 0) >= 1;
 }
 
 export function isTeamEntry(view: HitsterView, players: PlayerInfo[], id: string): boolean {
@@ -415,9 +418,15 @@ export function RevealPanel({ view, players, t, now, big = false }: { view: Hits
     <div className={`hx-stage flex flex-col items-center gap-3 rounded-3xl px-4 text-center ${big ? 'py-10' : 'py-6'}`}>
       {card && <div className={`hx-display hx-amber hx-rise w-full text-center tabular-nums ${big ? 'text-[120px]' : 'text-7xl'} leading-none`}>{card.releaseYear}</div>}
       {card && (
-        <div className="hx-fade-in" style={{ animationDelay: '0.5s' }}>
+        <div className={`hx-fade-in flex items-center gap-4 text-left ${big ? 'gap-6' : ''}`} style={{ animationDelay: '0.5s' }}>
+          {card.albumArt && (
+            <img src={card.albumArt} alt="" className={`shrink-0 rounded-xl object-cover ${big ? 'h-40 w-40' : 'h-20 w-20'}`}
+              style={{ boxShadow: '0 4px 12px rgba(42,24,48,.3)' }} />
+          )}
+          <div className="min-w-0">
           <div className={`font-bold ${big ? 'text-3xl' : 'text-xl'}`}>{card.title}</div>
           <div className={`hx-muted ${big ? 'text-xl' : ''}`}>{card.artist}</div>
+          </div>
         </div>
       )}
       <span className="hx-pop hx-chip px-4 py-2 text-base" style={{ background: pillGood ? 'var(--good)' : 'var(--bad)', color: '#fff' }}>

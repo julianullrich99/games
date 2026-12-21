@@ -64,13 +64,14 @@ function norm(s: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
-/** First artist of a card ("A, B" → "A") */
-function firstArtist(artist: string): string {
-  return (artist.split(',')[0] ?? '').trim();
+/** Every artist of a card ("A, B" → ["A", "B"]): a remix lists the remixer first ("Majestic, Boney M.") */
+function artistsOf(artist: string): string[] {
+  return artist.split(',').map(a => a.trim()).filter(Boolean);
 }
 
 function cacheKey(title: string, artist: string): string {
-  return `${KEY_VERSION}|${norm(cleanTrackTitle(title))}|${norm(firstArtist(artist))}`;
+  // One artist: the same key as before (cached years stay valid)
+  return `${KEY_VERSION}|${norm(cleanTrackTitle(title))}|${artistsOf(artist).map(norm).join('+')}`;
 }
 
 type Hit = { score?: number; title?: string; 'first-release-date'?: string; 'artist-credit'?: Array<{ name?: string; artist?: { name?: string } }> };
@@ -78,18 +79,18 @@ type Hit = { score?: number; title?: string; 'first-release-date'?: string; 'art
 /** Earliest year among search hits that are this title by this artist */
 function earliestOf(hits: Hit[], title: string, artist: string): number | null {
   const wantedTitle = norm(cleanTrackTitle(title));
-  const wantedArtist = norm(firstArtist(artist));
-  if (!wantedTitle || !wantedArtist) return null;
+  const wantedArtists = artistsOf(artist).map(norm).filter(Boolean);
+  if (!wantedTitle || !wantedArtists.length) return null;
   let earliest: number | null = null;
   for (const r of hits) {
     if ((r.score ?? 0) < MIN_SCORE || !r.title) continue;
     if (norm(cleanTrackTitle(r.title)) !== wantedTitle) continue;
     const credits = (r['artist-credit'] ?? []).flatMap(c => [c.name ?? '', c.artist?.name ?? '']).map(norm);
     const credited = norm(credits.join(''));
-    const sameArtist =
+    const sameArtist = wantedArtists.some(wantedArtist =>
       credits.some(c => c === wantedArtist) ||
       credited.includes(wantedArtist) ||
-      (credited.length >= 3 && wantedArtist.includes(credited));
+      (credited.length >= 3 && wantedArtist.includes(credited)));
     if (!sameArtist) continue;
     const year = parseInt(r['first-release-date']?.slice(0, 4) ?? '', 10);
     if (Number.isNaN(year) || year < EARLIEST_PLAUSIBLE_YEAR) continue;
@@ -210,8 +211,9 @@ export class OriginalYears {
   /** undefined = couldn't ask (don't cache, a later lookup tries again) */
   private async fetchYear(job: Job): Promise<YearResult> {
     const title = cleanTrackTitle(job.title).replace(/"/g, '');
-    const artist = firstArtist(job.artist).replace(/"/g, '');
-    const query = (field: string) => new URLSearchParams({ query: `${field}:"${title}" AND artist:"${artist}"`, fmt: 'json', limit: '50' });
+    const artists = artistsOf(job.artist).slice(0, 4).map(a => `"${a.replace(/"/g, '')}"`);
+    const artist = artists.join(' OR ');
+    const query = (field: string) => new URLSearchParams({ query: `${field}:"${title}" AND artist:(${artist})`, fmt: 'json', limit: '50' });
     const started = Date.now();
     const what = `"${title}" – ${artist}`;
     const groups = await this.request<ReleaseGroupSearch>(`${GROUP_URL}?${query('releasegroup')}`, what);

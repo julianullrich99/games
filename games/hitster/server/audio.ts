@@ -23,6 +23,8 @@ export interface RoomAudio {
 export type Verdict = 'ok' | 'other' | 'not_playing' | 'unknown';
 
 const CHECK_DELAYS_MS = [1500, 1500];
+/** Device id meaning "the TV screen's player" (before it has started) */
+const TV_DEVICE = 'tv-screen';
 
 const clientId = process.env.SPOTIFY_CLIENT_ID ?? '';
 const clientSecret = process.env.SPOTIFY_CLIENT_SECRET ?? '';
@@ -62,8 +64,9 @@ export function status(room: string, player: PlayerId | 'tv', admin: boolean, la
     configured: connectEnabled,
     mode: a.account ? a.mode : 'previews',
     account: a.account,
-    deviceId: a.deviceId,
-    deviceName: a.deviceName,
+    // Spotify without a device yet: waiting for the TV screen's player (picked in the lobby)
+    deviceId: a.deviceId ?? (a.account && a.mode === 'spotify' ? TV_DEVICE : null),
+    deviceName: a.deviceName ?? (a.account && a.mode === 'spotify' ? 'TV-Bildschirm' : null),
     canManage: manage,
     loginUrl: connectEnabled && mayLink
       ? `/api/games/hitster/spotify/login?room=${encodeURIComponent(room)}&player=${encodeURIComponent(player)}&lang=${lang}`
@@ -194,6 +197,10 @@ export async function handle(req: AudioRequest, room: string, player: PlayerId |
       try {
         const devices = await connect.listDevices(room) satisfies SpotifyDevice[];
         log(room, 'audio', `devices: ${devices.map(d => `${d.name} (${d.type}${d.isActive ? ', active' : ''})`).join(', ') || 'none'}`);
+        // The TV screen's own player only starts with the game: offer it already in the lobby
+        if (!devices.some(d => d.id === a.tvDeviceId)) {
+          devices.unshift({ id: TV_DEVICE, name: 'TV-Bildschirm', type: 'TV', isActive: a.deviceId === null && a.mode === 'spotify' });
+        }
         return devices;
       } catch (err) {
         throw new GameError('hitster.spotify_failed', { reason: err instanceof Error ? err.message : String(err) });
@@ -202,8 +209,14 @@ export async function handle(req: AudioRequest, room: string, player: PlayerId |
     case 'audio_device': {
       manage();
       if (!a.account) throw new GameError('hitster.spotify_not_linked');
-      a.deviceId = String(req.id).slice(0, 100);
-      a.deviceName = String(req.name).slice(0, 100);
+      if (req.id === TV_DEVICE) {
+        // The TV's player once it is there (tv_ready follows a room without a device)
+        a.deviceId = a.tvDeviceId;
+        a.deviceName = a.tvDeviceId ? 'TV' : null;
+      } else {
+        a.deviceId = String(req.id).slice(0, 100);
+        a.deviceName = String(req.name).slice(0, 100);
+      }
       a.mode = 'spotify';
       log(room, 'audio', `device → ${a.deviceName}`);
       retune(room);
