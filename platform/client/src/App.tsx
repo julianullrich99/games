@@ -38,7 +38,7 @@ export default function App() {
   if (snap.mode === 'tv') return <TvScreen code={tvCode ?? ''} />;
   if (snap.mode === 'player' && snap.room) return <RoomScreen />;
   if (booting || snap.mode === 'player') {
-    return <div className="flex h-full items-center justify-center text-white/60">{t('connecting')}</div>;
+    return <div className="flex h-full items-center justify-center text-ink/60">{t('connecting')}</div>;
   }
   return <EntryPage initialCode={joinCode ?? ''} onEntered={clearParams} />;
 }

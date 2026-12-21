@@ -36,7 +36,7 @@ export default function Settings({ config, onChange, readOnly, request, t }: Gam
 
   return (
     <div className="sr flex flex-col gap-4">
-      {error && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'rgba(239,91,76,0.18)', color: '#ffb3a8' }}>{error}</div>}
+      {error && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'rgba(239,91,76,0.18)', color: '#c0392b' }}>{error}</div>}
 
       <section className={section}>
         <h3 className="sr-display text-xl">{t('packs')}</h3>
@@ -48,7 +48,7 @@ export default function Settings({ config, onChange, readOnly, request, t }: Gam
               <button key={p.id} type="button" disabled={readOnly || (locked && !on)} aria-pressed={on}
                 className="flex items-start gap-3 rounded-2xl p-3 text-left disabled:cursor-default" style={{ ...choice(on), opacity: locked && !on ? 0.5 : 1 }}
                 onClick={() => togglePack(p)}>
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm font-bold" style={{ background: on ? 'var(--orange)' : 'var(--line)', color: '#2a1206' }}>{on ? '✓' : ''}</span>
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm font-bold" style={{ background: on ? 'var(--orange)' : 'var(--line)', color: '#3b2b4f' }}>{on ? '✓' : ''}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2 font-semibold">
                     {p.name}

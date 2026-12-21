@@ -34,7 +34,7 @@ export default function Game({ view, me, send, t, lang, serverTime, onCue }: Pro
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between text-sm text-white/60">
+      <div className="flex items-center justify-between text-sm text-ink/60">
         <span>{t('question_of', { n: view.round + 1, total: view.rounds })}</span>
         {view.phase === 'question' && (
           <Countdown deadline={view.deadline} totalMs={view.answerMs} serverTime={serverTime} />
@@ -56,21 +56,21 @@ export default function Game({ view, me, send, t, lang, serverTime, onCue }: Pro
                   value={input}
                   onChange={e => setInput(e.target.value)}
                 />
-                {unit && <span className="shrink-0 text-lg text-white/60">{unit}</span>}
+                {unit && <span className="shrink-0 text-lg text-ink/60">{unit}</span>}
               </div>
               {error && <p className="mt-2 text-coral">{error}</p>}
               <button className="btn-primary mt-3 w-full" disabled={!input.trim()}>{t('submit')}</button>
             </form>
           ) : me ? (
             <div className="card text-center">
-              <div className="text-sm text-white/60">{t('your_guess')}</div>
+              <div className="text-sm text-ink/60">{t('your_guess')}</div>
               <div className="my-1 text-4xl font-black tabular-nums">{fmt(view.myGuess!, lang)} {unit}</div>
-              <p className="text-white/60">{t('waiting_for_others')}</p>
+              <p className="text-ink/60">{t('waiting_for_others')}</p>
               <button className="btn-ghost btn-small mt-2" onClick={() => { setInput(String(view.myGuess)); setEditing(true); }}>{t('change')}</button>
             </div>
           ) : null}
           <div>
-            <p className="mb-2 text-sm text-white/60">{t('answered', { n: view.answered.length, total: view.players.length })}</p>
+            <p className="mb-2 text-sm text-ink/60">{t('answered', { n: view.answered.length, total: view.players.length })}</p>
             <Answered view={view} />
           </div>
         </>
@@ -79,8 +79,8 @@ export default function Game({ view, me, send, t, lang, serverTime, onCue }: Pro
       {view.phase === 'reveal' && view.answer !== null && (
         <>
           <div className="card text-center">
-            <div className="text-sm text-white/60">{t('answer')}</div>
-            <div className="text-4xl font-black text-accent tabular-nums">{fmt(view.answer, lang)} {unit}</div>
+            <div className="text-sm text-ink/60">{t('answer')}</div>
+            <div className="text-4xl font-black text-gold tabular-nums">{fmt(view.answer, lang)} {unit}</div>
           </div>
           <Results view={view} t={t} lang={lang} />
           {me && (

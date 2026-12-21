@@ -2,9 +2,10 @@
  * Small UI kit shared by the platform and the games. Tailwind classes only (the platform's
  * tailwind config scans this folder), plus a few keyframes in platform/client/src/index.css.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { avatarArt } from '@games/shared';
 
-const AVATAR_COLORS = ['#f87171', '#fb923c', '#fbbf24', '#4ade80', '#2dd4bf', '#60a5fa', '#a78bfa', '#f472b6'];
+const AVATAR_COLORS = ['#ff8a7a', '#ffb27a', '#f5b520', '#6cc9a0', '#5fc4b0', '#8fb8ff', '#a98bf5', '#ff9fd0'];
 
 /** Stable colour per name */
 export function avatarColor(name: string): string {
@@ -13,13 +14,31 @@ export function avatarColor(name: string): string {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
-/** Avatar: the picked emoji (or the initial) on a colour stable per name */
-export function Avatar({ name, avatar, size = 32, dim = false }: { name: string; avatar?: string | null; size?: number; dim?: boolean }) {
+/**
+ * Avatar: the picked character's paper illustration as a round cut-out with a soft shadow, or the
+ * emoji / initial on a colour stable per name when there is no illustration. `bob` lets it sway.
+ */
+export function Avatar({ name, avatar, size = 32, dim = false, bob = false }: {
+  name: string; avatar?: string | null; size?: number; dim?: boolean; bob?: boolean;
+}) {
+  const art = avatarArt(avatar);
+  const style = {
+    width: size, height: size,
+    boxShadow: size >= 40 ? '0 2px 2px rgba(80,60,40,.25), 0 5px 12px rgba(80,60,40,.15)' : '0 1px 2px rgba(80,60,40,.3)',
+  };
+  const motion = bob ? 'animate-bob' : '';
+  if (art) {
+    return (
+      <span aria-hidden className={`inline-block shrink-0 overflow-hidden rounded-full bg-cream ${motion} ${dim ? 'opacity-40 grayscale' : ''}`} style={style}>
+        <img src={art} alt="" draggable={false} className="h-full w-full object-cover" />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-black text-night-950 ${dim ? 'opacity-40' : ''}`}
-      style={{ width: size, height: size, fontSize: avatar ? size * 0.58 : size * 0.45, lineHeight: 1, background: avatarColor(name) }}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-black text-white ${motion} ${dim ? 'opacity-40' : ''}`}
+      style={{ ...style, fontSize: avatar ? size * 0.55 : size * 0.45, lineHeight: 1, background: avatarColor(name) }}
     >
       {avatar || name.trim().charAt(0).toUpperCase() || '?'}
     </span>
@@ -46,7 +65,7 @@ export function Countdown({ deadline, totalMs, serverTime, urgentAtS = 5, big = 
   const label = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}`;
   return (
     <div className={`flex items-center gap-2 ${big ? 'text-4xl' : 'text-base'}`} role="timer" aria-live="off">
-      <span className={`rounded-full px-3 py-0.5 font-mono font-bold tabular-nums ${urgent ? 'bg-coral text-night-950' : 'bg-night-700 text-white'}`}>
+      <span className={`rounded-full border-2 border-ink px-3 py-0.5 font-display tabular-nums tracking-wide ${urgent ? 'bg-coral text-ink' : 'bg-night-700 text-ink'}`}>
         {label}
       </span>
       {totalMs && (
@@ -72,12 +91,12 @@ export function Splash({ text, id, ms = 1400 }: { text: string; /** change to sh
   if (!show) return null;
   return (
     <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center" role="status" aria-live="polite">
-      <div className="animate-splash rounded-3xl bg-accent px-8 py-5 text-center text-3xl font-black text-night-950 shadow-2xl">{text}</div>
+      <div className="animate-splash rounded-3xl border-4 border-ink bg-accent px-8 py-5 text-center font-display text-4xl tracking-wide text-ink shadow-hard-lg">{text}</div>
     </div>
   );
 }
 
-const CONFETTI_COLORS = ['#fbbf24', '#4ade80', '#a78bfa', '#f472b6', '#60a5fa', '#fb923c'];
+const CONFETTI_COLORS = ['#ffcf33', '#2ad4bf', '#ff5a5f', '#ff7ac6', '#7c8cff', '#7c3aed'];
 
 /** CSS-only confetti burst; positions come from the index so renders are stable */
 export function Confetti({ pieces = 60 }: { pieces?: number }) {
@@ -98,5 +117,19 @@ export function Confetti({ pieces = 60 }: { pieces?: number }) {
         />
       ))}
     </div>
+  );
+}
+export { Host } from './Host';
+
+const CUT_COLORS = ['#ff8a7a', '#f5b520', '#5fc4b0', '#8fb8ff', '#a98bf5', '#ff9fd0'];
+
+/** A word as letters cut from paper scraps, each a little tilted (titles, room codes) */
+export function CutLetters({ text, className = '', offset = 0 }: { text: string; className?: string; offset?: number }) {
+  return (
+    <span className={`inline-block whitespace-nowrap font-display ${className}`} aria-label={text}>
+      {[...text].map((ch, i) => (
+        <span key={i} aria-hidden className="cut" style={{ '--c': CUT_COLORS[(i + offset) % CUT_COLORS.length], '--r': `${((i * 37) % 9) - 4}deg` } as CSSProperties}>{ch}</span>
+      ))}
+    </span>
   );
 }

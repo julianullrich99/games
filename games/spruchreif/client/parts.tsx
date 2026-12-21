@@ -59,7 +59,7 @@ export function GapText({ text, fill }: { text: string; fill?: string | null }) 
     <>
       {before}
       {fill
-        ? <span className="sr-pop rounded-lg px-2" style={{ background: 'var(--mustard)', color: '#2a1206' }}>{fill}</span>
+        ? <span className="sr-pop rounded-lg px-2" style={{ background: 'var(--mustard)', color: '#3b2b4f' }}>{fill}</span>
         : <span className="inline-block w-24 border-b-4 align-baseline" style={{ borderColor: 'var(--mustard)' }} />}
       {after}
     </>
@@ -84,7 +84,7 @@ export function RoundLine({ view, t, big = false }: { view: SpruchView; t: TFunc
     <div className={`flex flex-wrap items-center gap-2 ${big ? 'text-2xl' : 'text-sm'}`}>
       <span className="sr-display sr-orange">{t(`round_${type}`)}</span>
       <span className="sr-muted">· {t('round_of', { n: view.round + 1, total: view.rounds.length })}</span>
-      {r.multiplier !== 1 && <span className="sr-chip" style={{ background: 'var(--mustard)', color: '#2a1206' }}>{t('multiplier', { m: String(r.multiplier).replace('.', ',') })}</span>}
+      {r.multiplier !== 1 && <span className="sr-chip" style={{ background: 'var(--mustard)', color: '#3b2b4f' }}>{t('multiplier', { m: String(r.multiplier).replace('.', ',') })}</span>}
     </div>
   );
 }
@@ -120,7 +120,7 @@ export function DoneChips({ view, players, t, big = false }: { view: SpruchView;
           const p = view.players.find(x => x.id === id);
           return (
             <span key={id} className={`sr-chip ${big ? 'px-4 py-2 text-xl' : ''}`}
-              style={{ background: ok ? 'rgba(46,196,182,0.2)' : 'var(--surface-2)', color: ok ? 'var(--teal)' : 'var(--muted)', opacity: p?.offline ? 0.5 : 1 }}>
+              style={{ background: ok ? 'rgba(127,214,194,0.35)' : 'var(--surface-2)', color: ok ? 'var(--teal)' : 'var(--muted)', opacity: p?.offline ? 0.5 : 1 }}>
               <Avatar name={p?.name ?? '?'} avatar={players.find(x => x.id === id)?.avatar} size={big ? 28 : 20} />
               {p?.name}{ok ? ' ✓' : ''}
             </span>
@@ -166,10 +166,11 @@ export function Stage({ view, players, t, now, big = false }: { view: SpruchView
     const r = view.rounds[view.round];
     return (
       <div className={`sr-stage flex flex-col items-center gap-4 px-6 text-center ${big ? 'py-20' : 'py-10'}`}>
+        <img src={`/art/spruchreif/${type}.webp`} alt="" className={`sr-art sr-pop ${big ? 'w-[26rem]' : 'w-56'}`} />
         <span className={`sr-muted ${big ? 'text-2xl' : ''}`}>{t('round_of', { n: view.round + 1, total: view.rounds.length })}</span>
         <h2 className={`sr-display sr-pop sr-mustard ${big ? 'text-8xl' : 'text-5xl'}`}>{t(`round_${type}`)}</h2>
         <p className={`sr-rise max-w-2xl ${big ? 'text-3xl' : 'text-lg'}`} style={{ animationDelay: '0.3s' }}>{t(`explain_${type}`)}</p>
-        {r.multiplier !== 1 && <span className="sr-chip sr-pop px-4 py-2 text-lg" style={{ background: 'var(--orange)', color: '#2a1206', animationDelay: '0.6s' }}>{t('multiplier', { m: String(r.multiplier).replace('.', ',') })}</span>}
+        {r.multiplier !== 1 && <span className="sr-chip sr-pop px-4 py-2 text-lg" style={{ background: 'var(--orange)', color: '#3b2b4f', animationDelay: '0.6s' }}>{t('multiplier', { m: String(r.multiplier).replace('.', ',') })}</span>}
       </div>
     );
   }
@@ -211,7 +212,7 @@ function HerdStage({ view, d, players, t, big }: { view: SpruchView; d: HerdView
       </div>
     );
   }
-  if (!d.groups) return prompt;
+  if (!d.groups || view.phase === 'intro' || view.phase === 'input') return prompt;
   const result = view.phase === 'result';
   const max = Math.max(0, ...d.groups.map(g => g.count));
   const leaders = d.groups.filter(g => g.count === max);
@@ -325,7 +326,7 @@ function DuelStage({ view, d, players, t, big }: { view: SpruchView; d: DuelView
                   </div>
                 );
               })}
-              {x.sweep && <span className="sr-chip self-start" style={{ background: 'var(--mustard)', color: '#2a1206' }}>{t('sweep')}</span>}
+              {x.sweep && <span className="sr-chip self-start" style={{ background: 'var(--mustard)', color: '#3b2b4f' }}>{t('sweep')}</span>}
             </div>
           ))}
         </div>
@@ -357,7 +358,7 @@ function BluffStage({ view, d, players, t, big }: { view: SpruchView; d: BluffVi
               }}>
               <div className="flex items-center justify-between gap-2">
                 <span className={`font-bold ${big ? 'text-3xl' : 'text-lg'}`}>{o.hidden ? <em className="sr-muted">{t('hidden')}</em> : o.text}</span>
-                {open && o.truth && <span className="sr-chip" style={{ background: 'var(--teal)', color: '#08201d' }}>{t('truth')}</span>}
+                {open && o.truth && <span className="sr-chip" style={{ background: 'var(--teal)', color: '#3b2b4f' }}>{t('truth')}</span>}
                 {open && o.decoy && <span className="sr-chip sr-muted">{t('decoy')}</span>}
               </div>
               {open && (
@@ -472,7 +473,7 @@ export function EndScreen({ view, players, t, big = false }: { view: SpruchView;
                 {(view.titles[p.id] ?? []).map((title, k) => <span key={k} className={`sr-mustard ${big ? 'text-lg' : 'text-xs'}`}>„{title}“</span>)}
                 {badges[p.id] && (
                   <span className="flex flex-wrap gap-1">
-                    {badges[p.id].map(b => <span key={b} className="sr-chip" style={{ background: 'rgba(46,196,182,0.2)', color: 'var(--teal)' }}>{b}</span>)}
+                    {badges[p.id].map(b => <span key={b} className="sr-chip" style={{ background: 'rgba(127,214,194,0.35)', color: '#158a76' }}>{b}</span>)}
                   </span>
                 )}
               </div>

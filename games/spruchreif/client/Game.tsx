@@ -150,7 +150,7 @@ function Info({ text }: { text: string }) {
 }
 
 function ErrorLine({ text }: { text: string }) {
-  return <div className="rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(239,91,76,0.18)', color: '#ffb3a8' }}>{text}</div>;
+  return <div className="rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(239,91,76,0.18)', color: '#c0392b' }}>{text}</div>;
 }
 
 function TextForm({ title, prompt, placeholder, max, saved, error, t, onSend }: {
@@ -242,7 +242,7 @@ function DuelVote({ d, t, send, error }: Props & { d: DuelView; send: Send; erro
       {(['a', 'b'] as const).map(side => {
         const a = c[side];
         return (
-          <button key={side} type="button" className={`sr-option ${c.myVote === side ? 'chosen' : ''}`} disabled={!a.text}
+          <button key={side} type="button" className={`sr-option w-full ${c.myVote === side ? 'chosen' : ''}`} disabled={!a.text}
             onClick={() => void send({ type: 'submit_vote', promptId: c.duelId, optionId: side })}>
             <span className="sr-display mr-2 sr-orange">{side.toUpperCase()}</span>
             {a.hidden ? t('hidden') : a.text ?? t('no_answer')}
@@ -287,7 +287,7 @@ function PlayerGrid({ view, players, exclude, chosen, onPick }: Props & { exclud
   return (
     <div className="grid grid-cols-2 gap-2">
       {view.players.filter(p => !exclude.includes(p.id)).map(p => (
-        <button key={p.id} type="button" className={`sr-option flex items-center ${chosen === p.id ? 'chosen' : ''}`} onClick={() => onPick(p.id)}>
+        <button key={p.id} type="button" className={`sr-option flex w-full items-center ${chosen === p.id ? 'chosen' : ''}`} onClick={() => onPick(p.id)}>
           <Who view={view} players={players} id={p.id} size={28} me={p.id === view.me} />
         </button>
       ))}

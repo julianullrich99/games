@@ -33,11 +33,11 @@ export default function Settings({ config, onChange, readOnly, request: requestP
   };
 
   const section = 'flex flex-col gap-3 rounded-2xl p-4 hx-surface';
-  const choice = (on: boolean) => ({ background: on ? 'rgba(255,79,163,0.14)' : 'var(--surface-2)', boxShadow: on ? 'inset 0 0 0 2px var(--pink)' : undefined });
+  const choice = (on: boolean) => ({ background: on ? '#ffe1ee' : 'var(--surface-2)', boxShadow: on ? 'inset 0 0 0 2px var(--pink)' : undefined });
 
   return (
     <div className="hx flex flex-col gap-4">
-      {error && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'rgba(255,107,107,0.15)', color: '#ff9b9b' }}>{error}</div>}
+      {error && <div className="hx-error rounded-xl px-4 py-3 text-sm">{error}</div>}
       {mock && <div className="rounded-xl px-4 py-3 text-sm hx-surface-2 hx-muted">{t('mock_hint')}</div>}
 
       <section className={section}>

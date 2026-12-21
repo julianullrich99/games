@@ -117,12 +117,12 @@ export function AudioPanel({ request: requestProp, t, lang, readOnly = false }: 
     );
   }
 
-  const choice = (on: boolean) => ({ background: on ? 'rgba(255,79,163,0.14)' : 'var(--surface-2)', boxShadow: on ? 'inset 0 0 0 2px var(--pink)' : undefined });
+  const choice = (on: boolean) => ({ background: on ? '#ffe1ee' : 'var(--surface-2)', boxShadow: on ? 'inset 0 0 0 2px var(--pink)' : undefined });
   const setMode = (mode: AudioMode) => void call({ type: 'audio_mode', mode });
 
   return (
     <div className="flex flex-col gap-3">
-      {error && <div className="rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(255,107,107,0.15)', color: '#ff9b9b' }}>{error}</div>}
+      {error && <div className="hx-error rounded-xl px-3 py-2 text-sm">{error}</div>}
 
       {!linked ? (
         <>

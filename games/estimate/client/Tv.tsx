@@ -17,7 +17,7 @@ export default function Tv({ view, t, lang, serverTime, onCue, audio }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-8">
-      <div className="flex items-center justify-between text-2xl text-white/60">
+      <div className="flex items-center justify-between text-2xl text-ink/60">
         <span>{t('question_of', { n: view.round + 1, total: view.rounds })}</span>
         {view.phase === 'question'
           ? <Countdown deadline={view.deadline} totalMs={view.answerMs} serverTime={serverTime} big />
@@ -28,15 +28,15 @@ export default function Tv({ view, t, lang, serverTime, onCue, audio }: Props) {
 
       {view.phase === 'question' ? (
         <div>
-          <p className="mb-4 text-3xl text-white/60">{t('answered', { n: view.answered.length, total: view.players.length })}</p>
+          <p className="mb-4 text-3xl text-ink/60">{t('answered', { n: view.answered.length, total: view.players.length })}</p>
           <Answered view={view} big />
         </div>
       ) : view.answer !== null && (
         <div className="grid grid-cols-[auto_1fr] items-start gap-10">
           <div className="card px-10 py-8 text-center">
-            <div className="text-2xl text-white/60">{t('answer')}</div>
-            <div className="text-7xl font-black text-accent tabular-nums">{fmt(view.answer, lang)}</div>
-            <div className="text-3xl text-white/70">{unit}</div>
+            <div className="text-2xl text-ink/60">{t('answer')}</div>
+            <div className="text-7xl font-black text-gold tabular-nums">{fmt(view.answer, lang)}</div>
+            <div className="text-3xl text-ink/70">{unit}</div>
           </div>
           <Results view={view} t={t} lang={lang} big />
         </div>

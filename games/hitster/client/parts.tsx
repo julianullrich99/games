@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameUiProps, PlayerInfo, TFunction } from '@games/shared';
 import { Avatar } from '@games/ui';
 import { COOP, type Card, type EntityView, type HitsterAction, type HitsterView, type LogEntry } from '../shared/types';
@@ -8,11 +8,23 @@ export type Props = GameUiProps<HitsterView, HitsterAction>;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Cassette-label colour of a card's decade (light, ink text on top) */
 export function decadeColor(year: number): string {
-  if (year < 1980) return '#FFC56E';
-  if (year < 1990) return '#8FD6FA';
-  if (year < 2000) return '#C9B8FF';
-  return '#7EE8AE';
+  if (year < 1970) return '#ffb27a';
+  if (year < 1980) return '#ffc53d';
+  if (year < 1990) return '#7fd6c2';
+  if (year < 2000) return '#ff9fb4';
+  if (year < 2010) return '#8fb8ff';
+  return '#c9a7ff';
+}
+
+/** Equalizer bars: dance while the song plays */
+export function Equalizer({ on, big = false, bars = 9 }: { on: boolean; big?: boolean; bars?: number }) {
+  return (
+    <span className={`hx-eq ${on ? 'on' : ''} ${big ? 'big' : ''}`} aria-hidden="true">
+      {Array.from({ length: bars }, (_, i) => <i key={i} style={{ animationDelay: `-${((i * 0.37) % 0.9).toFixed(2)}s`, animationDuration: `${0.6 + ((i * 7) % 5) / 10}s` }} />)}
+    </span>
+  );
 }
 
 /** Re-render every `ms` (for countdowns) */
@@ -135,7 +147,7 @@ export const IconCrown = ({ size = 56 }: { size?: number }) => (
 export function StreakPill({ n, t }: { n: number; t: TFunction }) {
   if (n < 2) return null;
   return (
-    <span className="hx-chip" title={t('streak_title')} style={{ background: 'rgba(255,181,71,0.16)', color: 'var(--amber)', minHeight: 0, padding: '1px 8px', fontSize: 12 }}>
+    <span className="hx-chip" title={t('streak_title')} style={{ background: 'rgba(255,197,61,0.35)', color: 'var(--amber-text)', minHeight: 0, padding: '1px 8px', fontSize: 12 }}>
       <IconFlame size={12} /> {n}
     </span>
   );
@@ -164,9 +176,8 @@ export function Progress({ n, total }: { n: number; total: number }) {
 }
 
 export function YearPill({ year, big = false }: { year: number; big?: boolean }) {
-  const color = decadeColor(year);
   return (
-    <span className="hx-year-pill tabular-nums" style={{ color, background: `${color}26`, fontSize: big ? 24 : undefined }}>
+    <span className="hx-year-pill tabular-nums" style={{ fontSize: big ? 24 : undefined }}>
       {year}
     </span>
   );
@@ -196,7 +207,7 @@ export function Record({ size, spinning, ring, art, label = '?' }: {
       </div>
       {/* Outside the spinning disc: a countdown has to stay readable */}
       <span className="absolute inset-0 flex items-center justify-center tabular-nums text-white"
-        style={{ fontSize: size * (label.length > 2 ? 0.15 : 0.19), fontFamily: "'Bricolage Grotesque', Inter, sans-serif", fontWeight: 800 }}>
+        style={{ fontSize: size * (label.length > 2 ? 0.15 : 0.19), fontFamily: "'Bricolage Grotesque', 'Nunito Variable', sans-serif", fontWeight: 800, textShadow: '0 2px 4px rgba(0,0,0,.6)' }}>
         {label}
       </span>
     </div>
@@ -241,7 +252,7 @@ export function PlayerStrip({ view, players, t, compact = false }: { view: Hitst
         return (
           <div key={e.id}
             className="flex min-w-[92px] shrink-0 flex-col items-center gap-1 rounded-2xl px-2 py-2"
-            style={{ background: active ? 'rgba(255,79,163,0.12)' : 'var(--surface)', boxShadow: active ? 'inset 0 0 0 2px var(--pink)' : undefined, opacity: !e.playing || e.offline ? 0.45 : 1 }}>
+            style={{ background: active ? '#ffe1ee' : 'var(--surface)', boxShadow: active ? 'inset 0 0 0 3px var(--pink), var(--shadow)' : 'var(--shadow)', opacity: !e.playing || e.offline ? 0.45 : 1 }}>
             <Avatar name={e.name} avatar={avatarOf(players, e.id)} size={compact ? 30 : 34} dim={e.offline} />
             <span className={`max-w-[84px] truncate text-xs font-semibold ${active ? 'hx-pink' : ''}`}>{e.name}</span>
             <span className="flex items-center gap-1"><Progress n={e.cards.length} total={total} /><StreakPill n={e.stats.streak} t={t} /></span>
@@ -257,14 +268,14 @@ export function PlayerStrip({ view, players, t, compact = false }: { view: Hitst
 
 /** A face-up timeline card */
 export function TimelineCard({ card, tone, big = false }: { card: Card; tone?: 'new' | 'wrong' | 'glow'; big?: boolean }) {
-  const ring = tone === 'new' ? 'inset 0 0 0 2px #7EE8AE' : tone === 'wrong' ? 'inset 0 0 0 2px #ff6b6b' : undefined;
+  const ring = tone === 'new' ? 'inset 0 0 0 3px var(--good), 0 3px 0 rgba(90,42,110,.35)' : tone === 'wrong' ? 'inset 0 0 0 3px var(--bad), 0 3px 0 rgba(90,42,110,.35)' : undefined;
   return (
     <div className={`hx-card flex items-center gap-3 px-3 ${big ? 'py-3' : 'py-2'} ${tone === 'glow' ? 'hx-win-glow' : ''}`}
-      style={{ boxShadow: ring, opacity: tone === 'wrong' ? 0.85 : 1 }}>
+      style={{ '--c': decadeColor(card.releaseYear), boxShadow: ring, opacity: tone === 'wrong' ? 0.85 : 1 } as CSSProperties}>
       <YearPill year={card.releaseYear} big={big} />
       <div className="min-w-0 flex-1">
         <div className={`truncate font-semibold ${big ? 'text-lg' : ''}`}>{card.title}</div>
-        <div className="truncate text-sm hx-muted">{card.artist}</div>
+        <div className="truncate text-sm" style={{ color: 'rgba(42,24,48,.72)' }}>{card.artist}</div>
       </div>
     </div>
   );
@@ -295,7 +306,7 @@ export function Timeline({ cards, t, slot, onSlot, pending, reveal }: {
     return (
       <button key={`gap-${i}`} type="button" aria-pressed={picked} aria-label={where}
         className={`flex w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${picked ? 'hx-slot py-3' : 'py-1.5'}`}
-        style={picked ? { animation: 'none' } : { border: '1.5px dashed var(--track-off)', color: 'var(--muted)' }}
+        style={picked ? { animation: 'none' } : { border: '2px dashed rgba(42,24,48,.28)', color: 'var(--muted)', background: 'rgba(255,243,223,.55)' }}
         onClick={() => { onSlot!(i); navigator.vibrate?.(10); }}>
         {picked ? <><IconCheck /> <span className="hx-display text-lg">{t('here')}</span></> : <span className="text-lg leading-none">+</span>}
       </button>
@@ -409,13 +420,13 @@ export function RevealPanel({ view, players, t, now, big = false }: { view: Hits
           <div className={`hx-muted ${big ? 'text-xl' : ''}`}>{card.artist}</div>
         </div>
       )}
-      <span className="hx-pop hx-chip px-4 py-2 text-base" style={{ background: pillGood ? 'rgba(126,232,174,0.18)' : 'rgba(255,107,107,0.18)', color: pillGood ? '#7EE8AE' : '#ff9b9b' }}>
+      <span className="hx-pop hx-chip px-4 py-2 text-base" style={{ background: pillGood ? 'var(--good)' : 'var(--bad)', color: '#fff' }}>
         {pill}
       </span>
       <div className="hx-fade-in flex flex-wrap justify-center gap-2 text-sm">
         {res.kept && <span className="hx-chip hx-surface-2">{t('plus_card')}</span>}
         {res.kept && owner && owner.stats.streak >= 2 && (
-          <span className="hx-chip" title={t('streak_title')} style={{ background: 'rgba(255,181,71,0.16)', color: 'var(--amber)' }}><IconFlame /> {t('streak', { n: owner.stats.streak })}</span>
+          <span className="hx-chip" title={t('streak_title')} style={{ background: 'rgba(255,197,61,0.35)', color: 'var(--amber-text)' }}><IconFlame /> {t('streak', { n: owner.stats.streak })}</span>
         )}
         {named && <span className="hx-chip hx-surface-2"><span className="hx-coin" style={{ width: 12, height: 12 }} />{t('plus_coin')}</span>}
         {res.stole.length > 0 && <span className="hx-chip hx-surface-2">{t('stolen_by', { name: names(res.stole) })}</span>}
@@ -479,10 +490,10 @@ export function EndScreen({ view, players, t, big = false }: { view: HitsterView
             const mid = (fan.length - 1) / 2;
             const rot = (i - mid) * 9;
             return (
-              <div key={c.trackId + i} className={`hx-fan-card absolute bottom-0 flex h-32 w-24 flex-col items-center justify-center gap-1 rounded-2xl p-2 hx-surface ${c.trackId === glowId ? 'hx-win-glow' : ''}`}
-                style={{ transform: `translateX(${(i - mid) * 34}px) rotate(${rot}deg)`, transformOrigin: '50% 120%', animationDelay: `${i * 90}ms`, zIndex: i }}>
+              <div key={c.trackId + i} className={`hx-fan-card hx-card hx-tape absolute bottom-0 flex h-32 w-24 flex-col items-center justify-center gap-1 rounded-2xl p-2 ${c.trackId === glowId ? 'hx-win-glow' : ''}`}
+                style={{ '--c': decadeColor(c.releaseYear), transform: `translateX(${(i - mid) * 34}px) rotate(${rot}deg)`, transformOrigin: '50% 120%', animationDelay: `${i * 90}ms`, zIndex: i } as CSSProperties}>
                 <YearPill year={c.releaseYear} />
-                <span className="line-clamp-2 text-[11px] leading-tight hx-muted">{c.title}</span>
+                <span className="line-clamp-2 text-[11px] font-bold leading-tight">{c.title}</span>
               </div>
             );
           })}
@@ -505,7 +516,7 @@ export function EndScreen({ view, players, t, big = false }: { view: HitsterView
               st.named > 0 ? t('stat_named', { n: st.named }) : null,
             ].filter(Boolean).join(' · ');
             return (
-              <li key={e.id} className="flex items-center gap-3 rounded-xl px-3 py-2 hx-surface">
+              <li key={e.id} className="flex items-center gap-3 rounded-xl px-3 py-2 hx-surface-2">
                 <span className="hx-display w-6 text-center text-lg hx-muted">{i + 1}</span>
                 <Avatar name={e.name} avatar={avatarOf(players, e.id)} size={big ? 40 : 30} />
                 <span className="min-w-0 flex-1">
@@ -515,7 +526,7 @@ export function EndScreen({ view, players, t, big = false }: { view: HitsterView
                   </span>
                   {extra && <span className="block truncate text-xs hx-muted">{extra}</span>}
                 </span>
-                {st.bestStreak >= 2 && <span className="hx-chip shrink-0" title={t('streak_title')} style={{ background: 'rgba(255,181,71,0.16)', color: 'var(--amber)', minHeight: 0, padding: '2px 8px', fontSize: 12 }}><IconFlame size={12} /> {st.bestStreak}</span>}
+                {st.bestStreak >= 2 && <span className="hx-chip shrink-0" title={t('streak_title')} style={{ background: 'rgba(255,197,61,0.35)', color: 'var(--amber-text)', minHeight: 0, padding: '2px 8px', fontSize: 12 }}><IconFlame size={12} /> {st.bestStreak}</span>}
                 <span className="hx-display text-lg tabular-nums">{e.cards.length}</span>
               </li>
             );
@@ -565,7 +576,7 @@ function Awards({ view, players, t, big }: { view: HitsterView; players: PlayerI
   return (
     <div className={`grid w-full gap-2 ${big ? 'max-w-4xl grid-cols-4' : 'max-w-sm grid-cols-2'}`}>
       {awards.map((a, i) => (
-        <div key={a.key} className="hx-fade-in flex flex-col items-center gap-1 rounded-2xl px-2 py-3 hx-surface" style={{ animationDelay: `${0.8 + i * 0.15}s` }}>
+        <div key={a.key} className="hx-fade-in flex flex-col items-center gap-1 rounded-2xl px-2 py-3 hx-surface-2" style={{ animationDelay: `${0.8 + i * 0.15}s` }}>
           <span className="text-[11px] font-semibold uppercase tracking-wider hx-amber">{a.label}</span>
           {a.e.id === COOP
             ? <span className="text-sm font-semibold">{t('mode_cooperative')}</span>

@@ -27,7 +27,7 @@ export function Teams({ room, seats, check }: { room: RoomInfo; seats: Seat[]; c
   return (
     <section className="card">
       <h2 className="font-bold">{t('teams')}</h2>
-      <p className="mb-3 text-sm text-white/50">{t('teams_hint')}</p>
+      <p className="mb-3 text-sm text-ink/50">{t('teams_hint')}</p>
 
       {room.teams.length > 0 && (
         <ul className="mb-3 grid gap-2 sm:grid-cols-2">
@@ -46,7 +46,7 @@ export function Teams({ room, seats, check }: { room: RoomInfo; seats: Seat[]; c
         </ul>
       )}
       {room.teams.length > 0 && withoutTeam.length > 0 && (
-        <p className="mb-3 text-sm text-white/50">{t('without_team', { names: withoutTeam.map(p => p.name).join(', ') })}</p>
+        <p className="mb-3 text-sm text-ink/50">{t('without_team', { names: withoutTeam.map(p => p.name).join(', ') })}</p>
       )}
 
       <div className="space-y-3 border-t border-night-600 pt-3">
@@ -54,7 +54,7 @@ export function Teams({ room, seats, check }: { room: RoomInfo; seats: Seat[]; c
           const mine = teamOf(seat.id);
           return (
             <div key={seat.id}>
-              <div className="mb-1.5 text-sm text-white/60">{seats.length > 1 ? t('team_for', { name: seat.name }) : t('your_team')}</div>
+              <div className="mb-1.5 text-sm text-ink/60">{seats.length > 1 ? t('team_for', { name: seat.name }) : t('your_team')}</div>
               <div className="flex flex-wrap gap-2">
                 {room.teams.map(team => (
                   <button
@@ -69,7 +69,7 @@ export function Teams({ room, seats, check }: { room: RoomInfo; seats: Seat[]; c
                   ＋ {t('new_team')}
                 </button>
                 {mine && (
-                  <button className="btn-small btn bg-night-800 text-white/60" onClick={() => void roomClient.teamLeave(seat.id).then(check)}>
+                  <button className="btn-small btn bg-night-800 text-ink/60" onClick={() => void roomClient.teamLeave(seat.id).then(check)}>
                     {t('leave_team')}
                   </button>
                 )}

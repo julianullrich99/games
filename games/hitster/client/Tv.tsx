@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { CHALLENGE_MS, type Card } from '../shared/types';
 import {
   EndScreen,
+  Equalizer,
+  decadeColor,
   IconSpeaker,
   PlayerStrip,
   Record,
@@ -23,7 +25,7 @@ function PlayerBadge({ status, t }: { status: TvPlayerStatus; t: Props['t'] }) {
   if (status === 'off') return null;
   const bad = status !== 'ready' && status !== 'starting';
   return (
-    <span className="flex items-center gap-2 text-base" style={{ color: bad ? '#ff9b9b' : 'var(--muted)' }}>
+    <span className="flex items-center gap-2 text-base" style={{ color: bad ? 'var(--bad-text)' : 'var(--muted)' }}>
       <IconSpeaker size={18} /> {t(`tv_player_${status}`)}
     </span>
   );
@@ -41,11 +43,11 @@ function WideTimeline({ cards, pending, reveal }: { cards: Card[]; pending?: num
       const c = shown[i];
       const isReveal = reveal && c === reveal.card;
       items.push(
-        <div key={c.trackId + i} className="hx-card flex h-40 w-32 shrink-0 flex-col items-center justify-center gap-2 p-3 text-center"
-          style={{ boxShadow: isReveal ? `inset 0 0 0 3px ${reveal!.kept ? '#7EE8AE' : '#ff6b6b'}` : undefined }}>
+        <div key={c.trackId + i} className="hx-card hx-tape relative flex h-40 w-32 shrink-0 flex-col items-center justify-center gap-2 p-3 pt-6 text-center"
+          style={{ '--c': decadeColor(c.releaseYear), boxShadow: isReveal ? `inset 0 0 0 4px ${reveal!.kept ? 'var(--good)' : 'var(--bad)'}, 0 3px 0 rgba(90,42,110,.35)` : undefined } as CSSProperties}>
           <YearPill year={c.releaseYear} big />
           <span className="line-clamp-2 text-sm font-semibold leading-tight">{c.title}</span>
-          <span className="line-clamp-1 text-xs hx-muted">{c.artist}</span>
+          <span className="line-clamp-1 text-xs" style={{ color: 'rgba(42,24,48,.72)' }}>{c.artist}</span>
         </div>,
       );
     }
@@ -73,7 +75,7 @@ export default function Tv(props: Props) {
 
   if (view.over) {
     return (
-      <div className="hx flex flex-col gap-6">
+      <div className="hx hx-scene flex flex-col gap-6">
         <EndScreen view={view} players={players} t={t} big />
       </div>
     );
@@ -90,12 +92,12 @@ export default function Tv(props: Props) {
   const last = view.log[view.log.length - 1];
 
   return (
-    <div className="hx flex flex-col gap-6">
+    <div className="hx hx-scene flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <span className="hx-display text-4xl">hitster<span style={{ color: 'var(--pink)' }}>.</span></span>
+        <span className="hx-display hx-poster-text text-5xl">hitster<span style={{ color: 'var(--sun)' }}>.</span></span>
         <span className="flex items-center gap-6">
           <PlayerBadge status={player.status} t={t} />
-          <span className="text-lg tabular-nums hx-muted">{view.deckLeft}</span>
+          <span className="hx-chip hx-display text-lg tabular-nums" style={{ background: 'var(--cream)', boxShadow: 'var(--shadow)' }}>{view.deckLeft}</span>
         </span>
       </div>
       <PlayerStrip view={view} players={players} t={t} />
@@ -104,7 +106,10 @@ export default function Tv(props: Props) {
         <RevealPanel view={view} players={players} t={t} now={now} big />
       ) : (
         <div className="flex items-center justify-center gap-10 rounded-3xl p-8 hx-surface">
-          <Record size={180} spinning={isPlaying(view, now, audio.muted())} ring={ring} label={ringLabel} />
+          <div className="flex flex-col items-center gap-4">
+            <Record size={180} spinning={isPlaying(view, now, audio.muted())} ring={ring} label={ringLabel} />
+            <Equalizer on={isPlaying(view, now, audio.muted())} big bars={12} />
+          </div>
           <div className="flex flex-col gap-2">
             <div className="hx-display text-6xl">
               {turn.phase === 'waiting'
@@ -126,7 +131,7 @@ export default function Tv(props: Props) {
 
       {owner && (
         <div className="flex flex-col gap-3">
-          <div className="text-center text-lg hx-muted">{t('timeline_of', { name: nameOf(view, players, owner.id, t) })}</div>
+          <div className="hx-display hx-poster-text text-center text-2xl">{t('timeline_of', { name: nameOf(view, players, owner.id, t) })}</div>
           <WideTimeline
             cards={owner.cards}
             pending={turn.phase === 'challenge' ? turn.position : undefined}
@@ -135,7 +140,7 @@ export default function Tv(props: Props) {
         </div>
       )}
 
-      {last && <div key={last.id} className="rounded-xl px-5 py-3 text-center text-xl hx-surface hx-muted">{logText(last, t)}</div>}
+      {last && <div key={last.id} className="rounded-full px-5 py-3 text-center text-xl font-semibold hx-surface">{logText(last, t)}</div>}
     </div>
   );
 }

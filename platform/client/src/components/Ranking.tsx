@@ -17,7 +17,7 @@ export function Ranking({ result, players, big = false }: { result: GameResult; 
             <span className="w-10 text-center">{MEDALS[r.place - 1] ?? t('place', { place: r.place })}</span>
             <Avatar name={name(r.id)} avatar={players.find(p => p.id === r.id)?.avatar} size={big ? 48 : 30} />
             <span className="flex-1 font-semibold">{name(r.id)}</span>
-            {r.score !== undefined && <span className="text-white/70">{t('points', { count: r.score })}</span>}
+            {r.score !== undefined && <span className="text-ink/70">{t('points', { count: r.score })}</span>}
           </li>
         ))}
       </ol>

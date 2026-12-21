@@ -9,7 +9,7 @@ function Stepper({ label, hint, value, min, max, step, readOnly, onChange }: {
     <div className="flex items-center justify-between gap-3 py-2">
       <div>
         <div className="font-medium">{label}</div>
-        {hint && <div className="text-sm text-white/50">{hint}</div>}
+        {hint && <div className="text-sm text-ink/50">{hint}</div>}
       </div>
       <div className="flex items-center gap-2">
         {!readOnly && <button className="btn-ghost btn-small w-10" disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}>−</button>}

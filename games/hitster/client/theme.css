@@ -1,99 +1,143 @@
-/* Hitster · Design A "Vinyl-Nacht" */
+/* Hitster · „Musikplakat“ (docs/design/e-hitster-musik.html): a bright 70s music poster.
+   Sunset from orange to magenta with halftone grain, cream panels with a soft plum shadow,
+   decade-coloured cards like cassette labels, Bricolage Grotesque for the big words.
+   Nunito comes from the platform. The scene brings its own background (.hx-scene), so the game
+   doesn't depend on the platform's page colour. */
 @import '@fontsource/bricolage-grotesque/800.css';
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/inter/700.css';
 
 .hx {
-  --bg: #140f1c;
-  --surface: #1f1829;
-  --surface-2: #241c30;
-  --surface-3: #2a2136;
-  --track-off: #3a2f47;
-  --fg: #f7f1fa;
-  --muted: #b4a8c0;
-  --pink: #ff4fa3;
-  --pink-text: #ff8cc4;
-  --amber: #ffb547;
-  --amber-rim: #9a6412;
-  --glow-btn: 0 8px 28px rgba(255, 79, 163, 0.45);
-  --glow-year: 0 0 40px rgba(255, 181, 71, 0.45);
-  font-family: Inter, system-ui, sans-serif;
+  --ink: #2a1830;
+  --cream: #fff3df;
+  --orange: #ff7a2e;
+  --magenta: #e83e8c;
+  --sun: #ffc53d;
+  --teal: #1fb5a8;
+  --plum: #5a2a6e;
+
+  --bg: #ff8fa6;                 /* bottom of the sunset: fixed bars fade into it */
+  --surface: var(--cream);
+  --surface-2: #ffe7c7;
+  --surface-3: #ffd9a6;
+  --track-off: rgba(42, 24, 48, 0.16);
+  --fg: var(--ink);
+  --muted: rgba(42, 24, 48, 0.66);
+  --pink: var(--magenta);
+  --pink-text: #c2186b;
+  --amber: var(--sun);
+  --amber-text: #b45f00;
+  --amber-rim: #b47a00;
+  --good: var(--teal);
+  --good-text: #0b7a70;
+  --bad: #e5484d;
+  --bad-text: #b3261e;
+  --shadow: 0 4px 0 rgba(90, 42, 110, 0.45);
+  --glow-btn: 0 4px 0 rgba(90, 42, 110, 0.5);
+  font-family: 'Nunito Variable', Nunito, system-ui, sans-serif;
   color: var(--fg);
 }
-.hx-display { font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+
+/* The game's own stage: the poster as background, full width of the game area */
+.hx-scene {
+  position: relative; isolation: isolate; border-radius: 28px; padding: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 243, 223, 0.35), transparent 60%),
+    linear-gradient(180deg, rgba(255, 196, 120, 0.45), rgba(255, 143, 166, 0.55)),
+    url(/art/hitster/bg.webp) 30% 40% / cover,
+    linear-gradient(180deg, #ffb36b, #ff8fa6);
+  box-shadow: 0 10px 30px rgba(90, 42, 110, 0.25);
+}
+@media (min-width: 900px) { .hx-scene { padding: 28px; } }
+
+.hx-display { font-family: 'Bricolage Grotesque', 'Nunito Variable', system-ui, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+/* The logo / big lines directly on the poster */
+.hx-poster-text { color: var(--cream); text-shadow: 0.06em 0.06em 0 var(--plum); }
 .hx-muted { color: var(--muted); }
 .hx-pink { color: var(--pink-text); }
-.hx-amber { color: var(--amber); }
-.hx-surface { background: var(--surface); }
+.hx-amber { color: var(--amber-text); }
+.hx-surface { background: var(--surface); box-shadow: var(--shadow); }
 .hx-surface-2 { background: var(--surface-2); }
 .hx-surface-3 { background: var(--surface-3); }
-.hx-stage { background: radial-gradient(120% 60% at 50% 30%, #3a1435, var(--bg) 62%); }
+.hx-stage { background: var(--cream); box-shadow: var(--shadow); }
 
 /* Buttons: touch targets ≥ 44px */
 .hx-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 48px; padding: 0 18px; border-radius: 14px; font-weight: 700;
-  transition: transform 0.08s ease, opacity 0.15s ease; -webkit-tap-highlight-color: transparent;
+  min-height: 48px; padding: 0 20px; border-radius: 999px; font-weight: 800;
+  font-family: 'Bricolage Grotesque', 'Nunito Variable', system-ui, sans-serif;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.15s ease; -webkit-tap-highlight-color: transparent;
 }
-.hx-btn:active:not(:disabled) { transform: scale(0.97); }
-.hx-btn:disabled { opacity: 0.4; }
-.hx-btn-primary { background: var(--pink); color: #fff; box-shadow: var(--glow-btn); }
-.hx-btn-secondary { background: var(--surface-2); color: var(--fg); }
-.hx-btn-amber { background: var(--amber); color: #2a1a05; }
-.hx-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface-3); color: var(--fg); }
-.hx-icon-btn:disabled { opacity: 0.35; }
+.hx-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+.hx-btn:disabled { opacity: 0.45; }
+.hx-btn-primary { background: var(--sun); color: var(--ink); box-shadow: var(--glow-btn); }
+.hx-btn-secondary { background: var(--surface-2); color: var(--ink); box-shadow: 0 3px 0 rgba(90, 42, 110, 0.3); }
+.hx-btn-amber { background: var(--orange); color: #fff; box-shadow: var(--glow-btn); }
+.hx-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; background: var(--cream); color: var(--ink); box-shadow: 0 3px 0 rgba(90, 42, 110, 0.35); }
+.hx-icon-btn:disabled { opacity: 0.4; }
 
-.hx-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+.hx-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
 
 /* Coin */
 .hx-coin {
   display: inline-block; width: 16px; height: 16px; border-radius: 999px; flex: none;
-  background: radial-gradient(circle at 35% 35%, #ffd58a, var(--amber) 60%);
+  background: radial-gradient(circle at 35% 35%, #ffe08a, var(--sun) 60%);
   box-shadow: inset 0 0 0 2px var(--amber-rim);
 }
 
 /* Progress dots / bars */
 .hx-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--track-off); }
-.hx-dot.on { background: var(--pink); }
+.hx-dot.on { background: var(--magenta); }
 .hx-bar { height: 8px; flex: 1; border-radius: 4px; background: var(--track-off); }
-.hx-bar.on { background: var(--amber); }
-.hx-bar.new { background: var(--amber); box-shadow: 0 0 14px rgba(255, 181, 71, 0.8); animation: hx-glow 1.2s ease-in-out infinite alternate; }
+.hx-bar.on { background: var(--orange); }
+.hx-bar.new { background: var(--magenta); animation: hx-blink 0.9s ease-in-out infinite alternate; }
 
-/* Timeline cards */
-.hx-card { background: var(--surface); border-radius: 14px; }
-.hx-year-pill { border-radius: 10px; padding: 4px 10px; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-weight: 800; font-size: 18px; min-width: 64px; text-align: center; }
+/* Timeline cards: coloured cassette labels (--c = decade colour) */
+.hx-card {
+  background: var(--c, var(--cream)); color: var(--ink); border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(90, 42, 110, 0.35);
+}
+/* (no `position` here: cards are placed `relative` or `absolute` by their utility classes) */
+.hx-card.hx-tape::before { /* the cassette's window */
+  content: ''; position: absolute; left: 50%; top: 8px; width: 36%; height: 10px; transform: translateX(-50%);
+  border-radius: 5px; background: rgba(42, 24, 48, 0.16);
+}
+.hx-year-pill {
+  border-radius: 10px; padding: 3px 10px; font-family: 'Bricolage Grotesque', 'Nunito Variable', sans-serif; font-weight: 800;
+  font-size: 18px; min-width: 64px; text-align: center; color: var(--ink); background: rgba(255, 255, 255, 0.55);
+}
 .hx-slot {
-  border: 2px dashed var(--pink); border-radius: 14px; color: var(--pink-text);
-  background: rgba(255, 79, 163, 0.08);
+  border: 2.5px dashed var(--magenta); border-radius: 14px; color: var(--magenta);
+  background: rgba(232, 62, 140, 0.1);
   animation: hx-pulse 1.4s ease-in-out infinite;
 }
 .hx-gap { border-radius: 10px; min-height: 28px; }
-.hx-gap:hover, .hx-gap:focus-visible { background: rgba(255, 79, 163, 0.12); outline: none; }
+.hx-gap:hover, .hx-gap:focus-visible { background: rgba(232, 62, 140, 0.12); outline: none; }
 
-/* Record */
-.hx-record {
-  position: relative; border-radius: 999px;
-  background:
-    radial-gradient(circle at 50% 50%, transparent 0 31%, rgba(255,255,255,0.05) 31.5% 32%, transparent 32.5% 38%, rgba(255,255,255,0.05) 38.5% 39%, transparent 39.5% 46%, rgba(255,255,255,0.06) 46.5% 47%, transparent 47.5% 100%),
-    radial-gradient(circle at 50% 50%, #0b0810 0 70%, #1a1322 100%);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+/* Record: the FLUX vinyl, with the countdown on top */
+.hx-record { /* positioned `absolute` by the component */
+  border-radius: 999px;
+  background: url(/art/hitster/record.webp) center / 122%, #151015;
+  box-shadow: 0 8px 18px rgba(42, 24, 48, 0.4), 0 0 0 4px var(--cream);
 }
 .hx-record::after { /* sheen */
   content: ''; position: absolute; inset: 0; border-radius: inherit;
-  background: conic-gradient(from 30deg, transparent 0 20%, rgba(255,255,255,0.08) 25%, transparent 32% 70%, rgba(255,255,255,0.06) 75%, transparent 82%);
+  background: conic-gradient(from 30deg, transparent 0 20%, rgba(255,255,255,0.12) 25%, transparent 32% 70%, rgba(255,255,255,0.1) 75%, transparent 82%);
 }
 .hx-record-label {
-  position: absolute; inset: 31%; border-radius: 999px; background: var(--pink);
-  display: flex; align-items: center; justify-content: center; color: #fff;
-  font-family: 'Bricolage Grotesque', Inter, sans-serif; font-weight: 800; overflow: hidden;
+  position: absolute; inset: 33%; border-radius: 999px; background: var(--orange);
+  display: flex; align-items: center; justify-content: center; color: #fff; overflow: hidden;
 }
 .hx-spinning { animation: hx-spin 2.4s linear infinite; }
 
+/* Equalizer: bars dance while the song plays, rest when it doesn't */
+.hx-eq { display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+.hx-eq i { width: 4px; height: 30%; min-height: 4px; border-radius: 2px; background: var(--magenta); transition: height 0.3s ease; }
+.hx-eq.on i { animation: hx-eq 0.9s ease-in-out infinite alternate; }
+.hx-eq.big { height: 44px; gap: 6px; }
+.hx-eq.big i { width: 9px; border-radius: 4px; }
+
 /* Reveal */
 .hx-slide-out { animation: hx-slide-out 0.7s cubic-bezier(.2,.8,.2,1) both; }
-.hx-rise { animation: hx-rise 0.6s 0.35s cubic-bezier(.2,.8,.2,1) both; text-shadow: var(--glow-year); }
+.hx-rise { animation: hx-rise 0.6s 0.35s cubic-bezier(.2,.8,.2,1) both; color: var(--magenta); text-shadow: 0.05em 0.05em 0 rgba(90, 42, 110, 0.25); }
 .hx-pop { animation: hx-pop 0.5s 0.8s cubic-bezier(.3,1.6,.5,1) both; }
 .hx-fade-in { animation: hx-fade 0.4s 1s ease-out both; }
 
@@ -101,16 +145,20 @@
 .hx-fan-card { animation: hx-fan 0.6s cubic-bezier(.2,.8,.2,1) both; }
 .hx-crown { animation: hx-pop 0.5s cubic-bezier(.3,1.6,.5,1) both; }
 .hx-win-name { animation: hx-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
-.hx-win-glow { box-shadow: 0 0 0 2px var(--amber), 0 0 28px rgba(255, 181, 71, 0.6); }
+.hx-win-glow { box-shadow: 0 0 0 3px var(--sun), 0 4px 0 rgba(90, 42, 110, 0.45); }
 
-.hx-sheet-backdrop { background: rgba(10, 6, 14, 0.7); animation: hx-fade 0.2s ease-out both; }
-.hx-sheet { background: var(--surface); animation: hx-sheet 0.25s cubic-bezier(.2,.8,.2,1) both; }
+.hx-sheet-backdrop { background: rgba(42, 24, 48, 0.45); animation: hx-fade 0.2s ease-out both; }
+.hx-sheet { background: var(--cream); color: var(--ink); animation: hx-sheet 0.25s cubic-bezier(.2,.8,.2,1) both; }
 
-.hx-challenge-bar { height: 6px; border-radius: 3px; background: var(--pink); transform-origin: left; }
+.hx-challenge-bar { height: 6px; border-radius: 3px; background: var(--magenta); transform-origin: left; }
+
+/* Messages on cream */
+.hx-error { background: rgba(229, 72, 77, 0.14); color: var(--bad-text); }
 
 @keyframes hx-spin { to { transform: rotate(360deg); } }
-@keyframes hx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-@keyframes hx-glow { from { box-shadow: 0 0 6px rgba(255, 181, 71, 0.5); } to { box-shadow: 0 0 18px rgba(255, 181, 71, 0.95); } }
+@keyframes hx-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+@keyframes hx-blink { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes hx-eq { from { height: 15%; } to { height: 100%; } }
 @keyframes hx-slide-out { from { transform: translateX(-40%) rotate(-90deg); opacity: 0.3; } to { transform: none; opacity: 1; } }
 @keyframes hx-rise { from { transform: translateY(24px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes hx-pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }

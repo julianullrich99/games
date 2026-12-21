@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { GameIcon } from './GameIcon';
 import { setMusicAuto } from '../music';
 import { MusicToggle } from './MusicToggle';
 import { LanguageSwitcher, useI18n } from '../i18n';
 import { lastRoom, roomClient, saveAvatar, saveName, savedAvatar, savedName } from '../socket/roomClient';
-import { Avatar } from '@games/ui';
+import { Avatar, Host } from '@games/ui';
 import { AVATARS, defaultAvatar } from '@games/shared';
 import { AvatarPicker } from './AvatarPicker';
 import { useRoom } from '../socket/useRoom';
@@ -65,21 +66,24 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
 
   return (
     <div className="mx-auto flex min-h-full max-w-lg flex-col gap-5 px-4 py-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight">🎲 {t('app_name')}</h1>
-          <p className="mt-1 text-white/60">{t('tagline')}</p>
+      <header className="relative pt-8">
+        <div className="absolute right-0 top-0 flex items-center gap-1"><MusicToggle /><LanguageSwitcher /></div>
+        <div className="flex items-center gap-3">
+          <Host className="h-20 w-[4.5rem] shrink-0" />
+          <div>
+            <h1 className="title-pop -rotate-2 text-4xl">{t('app_name')}</h1>
+            <p className="mt-1 text-sm font-semibold text-ink/70">{t('tagline')}</p>
+          </div>
         </div>
-        <div className="flex items-center gap-1"><MusicToggle /><LanguageSwitcher /></div>
       </header>
 
-      {error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
+      {error && <div className="rounded-2xl border-[3px] border-ink bg-coral px-4 py-3 font-bold text-ink shadow-hard-sm">{error}</div>}
 
       <div className="card">
         <label className="label" htmlFor="name">{t('your_name')}</label>
         <div className="flex items-center gap-2">
-        <button type="button" aria-label={t('pick_avatar')} aria-expanded={picking} className="shrink-0 rounded-full ring-accent focus:ring-2" onClick={() => setPicking(p => !p)}>
-          <Avatar name={name || '?'} avatar={shownAvatar} size={48} />
+        <button type="button" aria-label={t('pick_avatar')} aria-expanded={picking} className="shrink-0 rounded-full ring-accent transition hover:scale-105 focus:ring-4" onClick={() => setPicking(p => !p)}>
+          <Avatar name={name || '?'} avatar={shownAvatar} size={56} />
         </button>
         <input
           id="name"
@@ -119,19 +123,19 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
                   <button
                     disabled={busy}
                     onClick={() => joinRoom(r.code)}
-                    className="flex w-full items-center gap-3 rounded-xl bg-night-700 p-3 text-left transition hover:bg-night-600 disabled:opacity-40"
+                    className="flex w-full items-center gap-3 rounded-2xl border-2 border-ink bg-night-700 p-3 text-left shadow-hard-sm transition hover:bg-night-600 active:translate-y-[2px] active:shadow-none disabled:opacity-40"
                   >
-                    <span className="text-2xl">{gt ? gt('icon') : '🎲'}</span>
+                    {r.gameId ? <GameIcon id={r.gameId} size={40} /> : <Avatar name={r.host} size={40} />}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{t('room_of', { name: r.host })}</span>
-                      <span className="block truncate text-sm text-white/60">
+                      <span className="block truncate text-sm text-ink/60">
                         {gt ? `${gt('name')} · ` : ''}{t('player_count', { count: r.players })}
                       </span>
                     </span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.status === 'lobby' ? 'bg-mint/20 text-mint' : 'bg-accent/20 text-accent'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.status === 'lobby' ? 'bg-mint/20 text-mint' : 'bg-accent/20 text-gold'}`}>
                       {r.status === 'lobby' ? t('in_lobby') : t('in_game')}
                     </span>
-                    <span className="font-mono text-sm tracking-widest text-white/40">{r.code}</span>
+                    <span className="font-display text-sm tracking-widest text-ink/50">{r.code}</span>
                   </button>
                 </li>
               );
@@ -144,7 +148,7 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
         <h2 className="mb-3 text-lg font-bold">{t('join_title')}</h2>
         <div className="flex gap-2">
           <input
-            className="input font-mono uppercase tracking-[0.3em]"
+            className="input font-display uppercase tracking-[0.3em]"
             value={code}
             maxLength={4}
             placeholder="ABCD"
@@ -158,10 +162,10 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
 
       <form className="card" onSubmit={openTv}>
         <h2 className="text-lg font-bold">📺 {t('tv_title')}</h2>
-        <p className="mb-3 text-sm text-white/60">{t('tv_hint')}</p>
+        <p className="mb-3 text-sm text-ink/60">{t('tv_hint')}</p>
         <div className="flex gap-2">
           <input
-            className="input font-mono uppercase tracking-[0.3em]"
+            className="input font-display uppercase tracking-[0.3em]"
             value={tvCode}
             maxLength={4}
             placeholder="ABCD"

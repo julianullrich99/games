@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameAudio } from '@games/shared';
 import type { RoundType, SpruchView } from '../shared/types';
 import { roundType, type Props } from './parts';
@@ -52,6 +52,32 @@ function jingleOnEnter(view: SpruchView): JingleId | null {
 
 const allDone = (view: SpruchView) => view.expected.length > 0 && view.expected.every(id => view.done.includes(id));
 
+/** Subtitles on the clock, for a TV that doesn't play the voice (muted, phones mode) */
+const subtitles = {
+  listeners: new Set<(text: string | null) => void>(),
+  until: 0,
+  timers: [] as ReturnType<typeof setTimeout>[],
+  push(text: string, delayMs: number, ms: number) {
+    const start = Math.max(Date.now() + delayMs, this.until);
+    this.until = start + ms + 600;
+    const emit = (v: string | null) => { for (const fn of this.listeners) fn(v); };
+    this.timers.push(setTimeout(() => emit(text), start - Date.now()));
+    const end = this.until;
+    this.timers.push(setTimeout(() => { if (this.until === end) emit(null); }, end - Date.now()));
+  },
+};
+
+/** What the moderator says right now (null: silent), from the voice or the clock */
+export function useTalk(sound: ShowSound): string | null {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    const offVoice = sound.onTalk(setText);
+    subtitles.listeners.add(setText);
+    return () => { offVoice(); subtitles.listeners.delete(setText); };
+  }, [sound]);
+  return text;
+}
+
 export function useShowAudio(props: Props, role: 'tv' | 'phone'): ShowSound {
   const { view, audio, serverTime, me } = props;
   const sound = soundFor(audio);
@@ -67,9 +93,13 @@ export function useShowAudio(props: Props, role: 'tv' | 'phone'): ShowSound {
   // The moderator: clips the server announces as 'say' cues
   useEffect(() => props.onCue((cue, delayMs) => {
     if (cue.kind !== 'say') return;
-    const file = (cue.data as { file?: unknown } | undefined)?.file;
-    if (typeof file === 'string' && /^[a-f0-9]{40}\.(wav|mp3)$/.test(file)) sound.say(`/api/games/spruchreif/voice/${file}`, delayMs);
-  }), [sound, props.onCue]);
+    const { file, text, ms } = (cue.data ?? {}) as { file?: unknown; text?: unknown; ms?: unknown };
+    const line = typeof text === 'string' ? text : '';
+    const played = typeof file === 'string' && /^[a-f0-9]{40}\.(wav|mp3)$/.test(file)
+      && sound.say(`/api/games/spruchreif/voice/${file}`, delayMs, line);
+    // No sound on this device: the subtitles still run on the clock
+    if (!played && role === 'tv' && line) subtitles.push(line, delayMs, typeof ms === 'number' ? ms : 400 + line.length * 60);
+  }), [sound, props.onCue, role]);
 
   const track = trackFor(view);
   useEffect(() => sound.setTrack(track), [sound, track]);

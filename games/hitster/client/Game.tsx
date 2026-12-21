@@ -3,6 +3,7 @@ import { CHALLENGE_MS, COOP } from '../shared/types';
 import {
   Coins,
   EndScreen,
+  Equalizer,
   HistorySheet,
   IconCart,
   IconFlag,
@@ -68,7 +69,7 @@ export default function Game(props: Props) {
 
   const header = (
     <div className="flex items-center justify-between gap-2">
-      <span className="hx-display text-2xl">hitster<span style={{ color: 'var(--pink)' }}>.</span></span>
+      <span className="hx-display hx-poster-text text-3xl">hitster<span style={{ color: 'var(--sun)' }}>.</span></span>
       <span className="flex items-center gap-2">
         {admin && (
           <button type="button" className="hx-icon-btn" style={{ width: 40, height: 40 }} aria-label={t('audio_settings')} title={t('audio_settings')} onClick={() => setSheet('audio')}>
@@ -89,7 +90,7 @@ export default function Game(props: Props) {
 
   if (view.over) {
     return (
-      <div className="hx flex flex-col gap-4">
+      <div className="hx hx-scene flex flex-col gap-4">
         {header}
         <EndScreen view={view} players={players} t={t} />
         {audioSheet}
@@ -97,7 +98,7 @@ export default function Game(props: Props) {
     );
   }
 
-  if (!turn) return <div className="hx">{header}</div>;
+  if (!turn) return <div className="hx hx-scene">{header}</div>;
 
   const activeName = nameOf(view, players, turn.activeId, t);
   const watching = !mine;
@@ -128,7 +129,7 @@ export default function Game(props: Props) {
   };
 
   return (
-    <div className="hx flex flex-col gap-4 pb-48">
+    <div className="hx hx-scene flex flex-col gap-4 pb-48">
       {header}
       <PlayerStrip view={view} players={players} t={t} compact />
 
@@ -136,7 +137,10 @@ export default function Game(props: Props) {
         <RevealPanel view={view} players={players} t={t} now={now} />
       ) : (
         <div className="flex items-center gap-4 rounded-3xl p-4 hx-surface">
-          <Record size={84} spinning={playing} ring={ring} label={ringLabel} art={mine ? turn.albumArt : undefined} />
+          <div className="flex shrink-0 flex-col items-center gap-2">
+            <Record size={84} spinning={playing} ring={ring} label={ringLabel} art={mine ? turn.albumArt : undefined} />
+            <Equalizer on={playing} bars={7} />
+          </div>
           <div className="min-w-0 flex-1">
             <div className={`hx-display text-2xl leading-tight ${mine ? 'hx-pink' : ''}`}>
               {turn.phase === 'waiting' ? t('waiting_offline', { name: activeName, s: left }) : turnTitle(view, players, me, t)}
@@ -200,7 +204,7 @@ export default function Game(props: Props) {
       {mine && turn.phase === 'place' && (
         <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: 'linear-gradient(transparent, var(--bg) 30%)' }}>
           <div className="mx-auto flex max-w-lg flex-col gap-2">
-            {error && <div className="rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(255,107,107,0.15)', color: '#ff9b9b' }}>{error}</div>}
+            {error && <div className="hx-error rounded-xl px-3 py-2 text-sm">{error}</div>}
             <button type="button" className="hx-btn hx-btn-primary w-full text-lg" disabled={busy || slot === null}
               onClick={() => slot !== null && void act({ type: 'place', position: slot, guess: toGuess(guess) })}>
               {slot === null ? t('pick_gap') : t('place_here')}
@@ -230,7 +234,7 @@ export default function Game(props: Props) {
                 <div key={turn.seq} className="hx-challenge-bar" style={{ animation: `hx-shrink ${Math.max(0, turn.challengeEnds - serverTime())}ms linear forwards` }} />
               </div>
             )}
-            {error && <div className="text-sm" style={{ color: '#ff9b9b' }}>{error}</div>}
+            {error && <div className="text-sm" style={{ color: 'var(--bad-text)' }}>{error}</div>}
             {(challengeOpen || iChallenged) && (
               <button type="button" className="hx-btn hx-btn-primary w-full" disabled={busy || iChallenged} onClick={() => void act({ type: 'challenge' })}>
                 <IconFlag /> {iChallenged ? t('challenged') : t('challenge')}{localChallengers.length > 0 && me ? ` · ${nameOf(view, players, me, t)}` : ''}

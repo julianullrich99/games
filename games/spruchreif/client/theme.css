@@ -1,73 +1,81 @@
-/* Spruchreif · 70s TV show: espresso, orange, mustard, teal */
-@import '@fontsource/shrikhand/400.css';
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/inter/700.css';
+/* Spruchreif in the platform's „Papier“ look: paper sheets with soft shadows, a pop-up paper
+   theatre for the question, Lilita One (loaded by the platform) for the show's big words.
+   --mustard/--orange/--teal/--red are fills; the .sr-<colour> text classes use darker shades. */
 
 .sr {
-  --bg: #23140f;
-  --surface: #33201a;
-  --surface-2: #422a21;
-  --line: #5a3a2e;
-  --fg: #fff3e0;
-  --muted: #cdb8a6;
-  --orange: #ff7a2f;
-  --mustard: #f6c445;
-  --teal: #2ec4b6;
-  --red: #ef5b4c;
+  --bg: #f6efe2;
+  --surface: #fffaf0;
+  --surface-2: #f4ead9;
+  --line: #e3d3b8;
+  --ink: #3b2b4f;
+  --cream: #fffaf0;
+  --fg: #3b2b4f;
+  --muted: rgba(59, 43, 79, 0.62);
+  --orange: #ff9fd0;
+  --mustard: #ffc94d;
+  --teal: #7fd6c2;
+  --red: #ff8a7a;
+  --shadow: 0 2px 2px rgba(80, 60, 40, 0.2), 0 6px 16px rgba(80, 60, 40, 0.12);
+  --noise: var(--paper-noise, none);
   color: var(--fg);
-  font-family: 'Inter', system-ui, sans-serif;
 }
-.sr-display { font-family: 'Shrikhand', 'Inter', serif; font-weight: 400; letter-spacing: 0.01em; }
+.sr-display { font-family: 'Lilita One', 'Nunito Variable', system-ui, sans-serif; font-weight: 400; letter-spacing: 0.02em; text-shadow: 0 2px 0 rgba(80, 60, 40, 0.15); }
 .sr-muted { color: var(--muted); }
-.sr-orange { color: var(--orange); }
-.sr-mustard { color: var(--mustard); }
-.sr-teal { color: var(--teal); }
-.sr-card { background: var(--surface); border-radius: 22px; }
-.sr-card-2 { background: var(--surface-2); border-radius: 16px; }
+.sr-orange { color: #d6337f; }
+.sr-mustard { color: #d98a00; }
+.sr-teal { color: #158a76; }
+.sr-card { background: var(--surface) var(--noise); border-radius: 14px; box-shadow: var(--shadow); }
+.sr-card-2 { background: #fff var(--noise); border-radius: 12px; box-shadow: 0 1px 2px rgba(80, 60, 40, 0.22), 0 3px 8px rgba(80, 60, 40, 0.1); }
 
-/* Sunburst stage behind prompts */
+/* The question's stage: a pop-up paper theatre (sky backdrop, coral paper curtain) */
 .sr-stage {
-  position: relative; overflow: hidden; border-radius: 28px;
-  background:
-    repeating-conic-gradient(from 0deg at 50% 120%, rgba(255, 122, 47, 0.10) 0deg 8deg, transparent 8deg 16deg),
-    linear-gradient(180deg, #3b2217, #2a1811);
-  box-shadow: inset 0 0 0 3px rgba(246, 196, 69, 0.25);
+  position: relative; overflow: hidden; border-radius: 10px; box-shadow: var(--shadow);
+  background: radial-gradient(ellipse at 50% 130%, #fffaf0 0 35%, transparent 36%), linear-gradient(#cfe3ff, #e6f0ff) ;
+  padding-top: 28px !important;
 }
-/* Stripes like an old TV show logo */
-.sr-stripes { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--red) 0 25%, var(--orange) 25% 50%, var(--mustard) 50% 75%, var(--teal) 75%); }
+.sr-stage::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 24px; pointer-events: none;
+  background: radial-gradient(circle at 50% 0, #ff8a7a 15px, transparent 16px) 0 0 / 32px 24px repeat-x, linear-gradient(#ff8a7a, #ff8a7a) 0 0 / 100% 8px no-repeat;
+  filter: drop-shadow(0 2px 1px rgba(80, 60, 40, 0.25));
+}
+.sr-stripes { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--red) 0 25%, var(--mustard) 25% 50%, var(--teal) 50% 75%, var(--orange) 75%); }
 
 .sr-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 52px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 17px;
-  transition: transform 0.08s ease, opacity 0.15s ease;
+  min-height: 52px; padding: 0 20px; border-radius: 16px; box-shadow: 0 1px 1px rgba(80, 60, 40, 0.22), 0 3px 8px rgba(80, 60, 40, 0.14);
+  font-family: 'Lilita One', 'Nunito Variable', system-ui, sans-serif; letter-spacing: 0.03em; font-size: 18px;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.15s ease;
 }
-.sr-btn:active:not(:disabled) { transform: scale(0.97); }
+.sr-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .sr-btn:disabled { opacity: 0.45; }
-.sr-btn-primary { background: var(--orange); color: #2a1206; box-shadow: 0 4px 0 #b4501a; }
-.sr-btn-secondary { background: var(--surface-2); color: var(--fg); }
-.sr-btn-small { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.sr-btn-primary { background: var(--red); color: #fff; }
+.sr-btn-secondary { background: #ebddc4; color: var(--ink); }
+.sr-btn-small { min-height: 40px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
 
 .sr-input {
-  width: 100%; border-radius: 16px; padding: 14px 16px; font-size: 18px; outline: none;
-  background: var(--surface-2); color: var(--fg); border: 2px solid transparent;
+  width: 100%; border-radius: 12px; padding: 14px 16px; font-size: 18px; font-weight: 700; outline: none;
+  background: #fff; color: var(--ink); border: 0; box-shadow: inset 0 1px 3px rgba(80, 60, 40, 0.25);
 }
-.sr-input:focus { border-color: var(--mustard); }
+.sr-input::placeholder { color: rgba(59, 43, 79, 0.35); }
+.sr-input:focus { box-shadow: inset 0 1px 3px rgba(80, 60, 40, 0.25), 0 0 0 4px rgba(255, 201, 77, 0.6); }
 
 .sr-option {
-  width: 100%; text-align: left; border-radius: 18px; padding: 14px 16px; min-height: 56px;
-  background: var(--surface-2); font-weight: 600; font-size: 17px; border: 2px solid transparent;
-  transition: transform 0.08s ease, background 0.15s ease;
+  text-align: left; border-radius: 12px; padding: 14px 16px; min-height: 56px;
+  background: #fff var(--noise); color: var(--ink); font-weight: 800; font-size: 17px; border: 0; box-shadow: 0 1px 1px rgba(80, 60, 40, 0.22), 0 3px 8px rgba(80, 60, 40, 0.12);
+  transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.08s ease;
 }
-.sr-option:active:not(:disabled) { transform: scale(0.98); }
-.sr-option.chosen { border-color: var(--mustard); background: rgba(246, 196, 69, 0.16); }
+.sr-option:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.sr-option.chosen { background: var(--mustard); color: var(--ink); transform: rotate(-1deg); }
 .sr-option:disabled { opacity: 0.55; }
 
-.sr-bar-track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.sr-bar-fill { height: 100%; border-radius: 4px; background: var(--mustard); transition: width 0.25s linear; }
+.sr-bar-track { height: 10px; border-radius: 5px; background: rgba(59, 43, 79, 0.12); overflow: hidden; }
+.sr-bar-fill { height: 100%; background: var(--mustard); transition: width 0.25s linear; }
 .sr-bar-fill.urgent { background: var(--red); }
 
-.sr-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; background: var(--surface-2); }
+.sr-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 800; background: #fff; box-shadow: 0 1px 2px rgba(80, 60, 40, 0.25); }
+
+/* Round title illustration (art/spruchreif/<round>.webp) */
+.sr-art { border: 6px solid #fff; border-radius: 6px; box-shadow: var(--shadow); object-fit: cover; transform: rotate(-1.5deg); }
 
 @keyframes sr-pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes sr-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -80,3 +88,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sr-pop, .sr-rise, .sr-grow, .sr-wobble { animation: none; }
 }
+
+/* The moderator's subtitle: a white paper speech bubble */
+.sr-bubble { position: relative; background: #fff var(--noise); color: var(--ink); font-weight: 800; line-height: 1.25; padding: 14px 20px; border-radius: 20px; filter: drop-shadow(0 3px 3px rgba(80, 60, 40, 0.28)); }
+.sr-bubble::before { content: ''; position: absolute; left: -14px; bottom: 18px; border: 9px solid transparent; border-right: 14px solid #fff; }

@@ -2,20 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Look „Papier“ (docs/design/d-papier-lobby.html): paper and pastel card with fibre texture, soft
+   shadows instead of outlines, Lilita One for headings and buttons, Nunito for text. */
+
 html, body, #root { height: 100%; }
 body {
-  @apply bg-night-950 text-white antialiased;
+  @apply bg-night-950 font-sans text-ink antialiased;
+  background-image: var(--paper-noise);
+  /* Lilita One has one weight: never fake a bold one */
+  font-synthesis: none;
   -webkit-tap-highlight-color: transparent;
+}
+:root {
+  --paper-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@layer base {
+  h1, h2, h3 { @apply font-display tracking-wide; font-weight: 400; }
 }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100; }
-  .btn-primary { @apply btn bg-accent text-night-950 hover:bg-accent-dark; }
-  .btn-ghost { @apply btn bg-night-700 text-white hover:bg-night-600; }
-  .btn-small { @apply rounded-lg px-3 py-1.5 text-sm; }
-  .card { @apply rounded-2xl bg-night-800 p-4; }
-  .input { @apply w-full rounded-xl border border-night-600 bg-night-900 px-4 py-3 text-lg text-white placeholder-white/30 outline-none focus:border-accent; }
-  .label { @apply mb-1 block text-sm font-medium text-white/60; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-0 px-4 py-3 font-display text-[1.05em] tracking-wide shadow-hard-sm transition;
+    @apply active:translate-y-[2px] active:shadow-none disabled:opacity-40 disabled:active:translate-y-0 disabled:active:shadow-hard-sm;
+  }
+  .btn-primary { @apply btn bg-coral text-white hover:brightness-105; }
+  .btn-ghost { @apply btn bg-night-600 text-ink hover:bg-night-500; }
+  .btn-small { @apply rounded-xl px-3 py-1.5 text-sm; }
+  .card { @apply rounded-2xl border-0 bg-night-800 p-4 shadow-hard; background-image: var(--paper-noise); }
+  /* White sheet with a strip of tape, for what should stand out (invite, the TV's panels) */
+  .sticker { @apply relative rounded-md border-0 bg-white p-4 text-ink shadow-hard; background-image: var(--paper-noise); }
+  .sticker::before { content: ''; position: absolute; top: -9px; left: 50%; width: 76px; height: 20px; transform: translateX(-50%) rotate(-3deg); background: rgba(255, 201, 77, 0.75); mix-blend-mode: multiply; clip-path: polygon(3% 0, 97% 4%, 100% 50%, 97% 96%, 3% 100%, 0 50%); }
+  .input { @apply w-full rounded-xl border-0 bg-white px-4 py-3 text-lg font-semibold text-ink placeholder-ink/35 outline-none focus:ring-4 focus:ring-accent/60; box-shadow: inset 0 1px 3px rgba(80, 60, 40, 0.25); }
+  .label { @apply mb-1 block text-sm font-bold text-ink/70; }
+  /* Big title text ("Spieleabend", room codes) */
+  .title-pop { @apply font-display text-coral; text-shadow: 0 2px 0 rgba(80, 60, 40, 0.18); }
+  /* Letters cut from paper scraps (ui: CutLetters) */
+  .cut { display: inline-block; padding: 0 0.12em; margin: 0 0.02em; color: #fff; background: var(--c); border-radius: 0.08em; transform: rotate(var(--r)); filter: drop-shadow(0 0.06em 0.05em rgba(80, 60, 40, 0.3)); text-shadow: 0 0.03em 0 rgba(0, 0, 0, 0.12); }
 }
 
 .confetti-piece {
@@ -34,4 +57,25 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .confetti-piece, .animate-splash { animation: none !important; display: none; }
+  .animate-bob, .animate-wiggle, .animate-pop { animation: none !important; }
+}
+
+/* Host character (components/Host.tsx) */
+.host-talk { animation: host-talk 0.28s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
+.host-blink { animation: host-blink 4s infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes host-talk { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+@keyframes host-blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(0.1); } }
+
+/* TV lobby stage: everything sized in container units of a 16:9 box */
+.tv-stage { container-type: inline-size; }
+.paper-drop { filter: drop-shadow(0 0.35cqw 0.35cqw rgba(80, 60, 40, 0.25)) drop-shadow(0 0.1cqw 0.1cqw rgba(80, 60, 40, 0.2)); }
+.paper-sheet { background: #fffaf0 var(--paper-noise); }
+.paper-tape { position: absolute; z-index: 1; width: 9cqw; height: 2.2cqw; background: rgba(255, 201, 77, 0.75); transform: rotate(-6deg); mix-blend-mode: multiply; clip-path: polygon(3% 0, 97% 4%, 100% 50%, 97% 96%, 3% 100%, 0 50%); }
+.paper-tag { background: #fff var(--paper-noise); clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); filter: drop-shadow(0 0.15cqw 0.1cqw rgba(80, 60, 40, 0.3)); }
+.paper-bubble { background: #fff var(--paper-noise); filter: drop-shadow(0 0.3cqw 0.25cqw rgba(80, 60, 40, 0.3)); }
+.paper-bubble::before { content: ''; position: absolute; left: -1.4cqw; bottom: 1.6cqw; border: 0.8cqw solid transparent; border-right: 1.4cqw solid #fff; }
+.ribbon { clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); filter: drop-shadow(0 0.35cqw 0.2cqw rgba(80, 60, 40, 0.35)); }
+.ribbon-l { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 2.4cqw 50%); filter: drop-shadow(0 0.3cqw 0.2cqw rgba(80, 60, 40, 0.3)); }
+@media (prefers-reduced-motion: reduce) {
+  .host-talk, .host-blink { animation: none !important; }
 }

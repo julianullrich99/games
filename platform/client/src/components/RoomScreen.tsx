@@ -1,4 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Crown } from './Crown';
+import { GameIcon } from './GameIcon';
 import type { GameSettingsProps, GameUiProps, PlayerInfo, RoomInfo } from '@games/shared';
 import { clientGame, clientGames } from '../games';
 import { LanguageSwitcher, useI18n } from '../i18n';
@@ -38,10 +40,10 @@ export function RoomScreen() {
 
   return (
     <div className="mx-auto flex min-h-full max-w-2xl flex-col px-4 pb-8">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 bg-night-950/90 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 border-b-[3px] border-ink bg-night-900/90 px-4 py-3 backdrop-blur">
         <div className="min-w-0 flex-1">
-          <div className="truncate font-bold">{room.gameId ? gameT(room.gameId)('name') : t('app_name')}</div>
-          <div className="font-mono text-xs tracking-widest text-white/50">{room.code}</div>
+          <div className="truncate font-display text-lg leading-tight text-gold">{room.gameId ? gameT(room.gameId)('name') : t('app_name')}</div>
+          <div className="font-display text-xs tracking-widest text-ink/60">{room.code}</div>
         </div>
         {isAdmin && room.status !== 'lobby' && (
           <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={toLobby}>{t('back_to_lobby')}</button>
@@ -54,7 +56,7 @@ export function RoomScreen() {
       </header>
 
       {!snap.connected && (
-        <div className="mb-3 rounded-xl bg-coral/20 px-4 py-2 text-sm text-coral">{t('disconnected')}</div>
+        <div className="mb-3 rounded-2xl border-[3px] border-ink bg-coral px-4 py-2 text-sm font-bold text-ink">{t('disconnected')}</div>
       )}
 
       {room.status !== 'lobby' ? (
@@ -110,23 +112,23 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
 
   return (
     <div className="flex flex-col gap-4">
-      {error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
+      {error && <div className="rounded-2xl border-[3px] border-ink bg-coral px-4 py-3 font-bold text-ink shadow-hard-sm">{error}</div>}
 
-      <section className="card flex items-center gap-4">
-        <Qr text={joinUrl(room.code)} className="h-28 w-28 shrink-0" />
+      <section className="sticker flex -rotate-[0.6deg] items-center gap-4">
+        <Qr text={joinUrl(room.code)} className="h-28 w-28 shrink-0 border-[3px] border-ink" />
         <div className="min-w-0">
-          <h2 className="font-bold">{t('invite')}</h2>
-          <p className="text-sm text-white/60">{t('invite_hint', { code: room.code })}</p>
-          <div className="mt-1 font-mono text-3xl font-black tracking-[0.3em] text-accent">{room.code}</div>
+          <h2 className="text-lg">{t('invite')}</h2>
+          <p className="text-sm font-semibold text-ink/60">{t('invite_hint', { code: room.code })}</p>
+          <div className="title-pop mt-1 text-4xl tracking-[0.25em] !text-coral">{room.code}</div>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button className="btn-ghost btn-small" onClick={() => void copy()}>{copied ? t('copied') : t('copy_link')}</button>
-            <a className="btn-ghost btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer">📺 {t('open_tv_screen')}</a>
+            <button className="btn-primary btn-small" onClick={() => void copy()}>{copied ? t('copied') : t('copy_link')}</button>
+            <a className="btn-primary btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer">📺 {t('open_tv_screen')}</a>
           </div>
         </div>
       </section>
 
       <section className="card">
-        <h2 className="mb-2 font-bold">{t('players')} ({room.players.length})</h2>
+        <h2 className="mb-3 text-xl">{t('players')} ({room.players.length})</h2>
         <ul className="space-y-1.5">
           {room.players.map(p => (
             <PlayerRow key={p.id} player={p} room={room} seats={seats} isAdmin={isAdmin} check={check} />
@@ -138,43 +140,43 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
             <input className="input py-2 text-base" value={localName} maxLength={20} placeholder={t('name_placeholder')} onChange={e => setLocalName(e.target.value)} />
             <button className="btn-ghost shrink-0" disabled={!localName.trim()}>{t('add')}</button>
           </div>
-          <p className="mt-1 text-xs text-white/40">{t('add_local_hint')}</p>
+          <p className="mt-1 text-xs text-ink/40">{t('add_local_hint')}</p>
         </form>
       </section>
 
       <section className="card">
-        <h2 className="mb-2 font-bold">{isAdmin ? t('choose_game') : t('game')}</h2>
+        <h2 className="mb-3 text-xl">{isAdmin ? t('choose_game') : t('game')}</h2>
         {isAdmin ? (
           <div className="grid gap-2">
             {clientGames.map(g => (
               <button
                 key={g.id}
                 onClick={() => void roomClient.selectGame(g.id).then(check)}
-                className={`flex items-center gap-3 rounded-xl p-3 text-left ${g.id === room.gameId ? 'bg-accent/20 ring-2 ring-accent' : 'bg-night-700'}`}
+                className={`flex items-center gap-3 rounded-2xl border-[3px] border-ink p-3 text-left shadow-hard-sm transition active:translate-y-[2px] active:shadow-none ${g.id === room.gameId ? '-rotate-1 bg-accent text-ink' : 'bg-night-700 hover:bg-night-600'}`}
               >
-                <span className="text-2xl">{gameT(g.id)('icon')}</span>
+                <GameIcon id={g.id} size={52} />
                 <span>
-                  <span className="block font-bold">{gameT(g.id)('name')}</span>
-                  <span className="block text-sm text-white/60">{gameT(g.id)('tagline')}</span>
+                  <span className="block font-display text-lg tracking-wide">{gameT(g.id)('name')}</span>
+                  <span className={`block text-sm font-semibold ${g.id === room.gameId ? 'text-ink/70' : 'text-ink/60'}`}>{gameT(g.id)('tagline')}</span>
                 </span>
               </button>
             ))}
           </div>
         ) : gt ? (
           <div className="flex items-center gap-3">
-            <span className="text-2xl">{gt('icon')}</span>
+            <GameIcon id={room.gameId!} size={48} />
             <span>
               <span className="block font-bold">{gt('name')}</span>
-              <span className="block text-sm text-white/60">{gt('tagline')}</span>
+              <span className="block text-sm text-ink/60">{gt('tagline')}</span>
             </span>
           </div>
         ) : (
-          <p className="text-white/60">{t('admin_choosing')}</p>
+          <p className="text-ink/60">{t('admin_choosing')}</p>
         )}
 
         {game && gt && (game.Settings || game.SettingsSummary) && (
           <div className="mt-4 flex items-center gap-3 border-t border-night-600 pt-4">
-            <div className="min-w-0 flex-1 text-sm text-white/70">
+            <div className="min-w-0 flex-1 text-sm text-ink/70">
               {game.SettingsSummary && (
                 <Suspense fallback={null}>
                   <game.SettingsSummary config={room.config} t={gt} lang={lang} />
@@ -192,7 +194,7 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
 
       {listing?.teams && <Teams room={room} seats={seats} check={check} />}
 
-      {isAdmin && tooFew && <p className="text-center text-sm text-white/60">{t('too_few_players', { min: listing!.minPlayers })}</p>}
+      {isAdmin && tooFew && <p className="text-center text-sm text-ink/60">{t('too_few_players', { min: listing!.minPlayers })}</p>}
       {isAdmin && error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
       {isAdmin ? (
         <button
@@ -208,7 +210,7 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
             : <>▶ {room.gameId ? t('start') : t('choose_game_first')}</>}
         </button>
       ) : room.gameId ? (
-        <p className="text-center text-white/60">{t('waiting_for_admin')}</p>
+        <p className="text-center text-ink/60">{t('waiting_for_admin')}</p>
       ) : null}
     </div>
   );
@@ -226,23 +228,23 @@ function PlayerRow({ player: p, room, seats, isAdmin, check }: {
   const canRemoveLocal = local && !main;
 
   return (
-    <li className="rounded-xl bg-night-700">
+    <li className="animate-pop rounded-2xl border-2 border-ink bg-night-700">
       <button
         className="flex w-full items-center gap-2 px-3 py-2 text-left"
         disabled={!canManage && !local}
         onClick={() => setOpen(o => !o)}
       >
         <span className="relative">
-          <Avatar name={p.name} avatar={p.avatar} size={30} dim={!p.online} />
-          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-night-700 ${p.online ? 'bg-mint' : 'bg-white/30'}`} />
+          <Avatar name={p.name} avatar={p.avatar} size={40} dim={!p.online} />
+          <span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-ink ${p.online ? 'bg-mint' : 'bg-ink/20'}`} />
         </span>
-        <span className={`flex-1 font-medium ${p.online ? '' : 'text-white/40'}`}>
+        <span className={`flex-1 font-bold ${p.online ? '' : 'text-ink/40'}`}>
           {p.name}
-          {admin && <span title={t('admin')}> 👑</span>}
-          {local && <span className="ml-2 text-xs text-white/40">{t('on_this_device')}</span>}
-          {!p.online && <span className="ml-2 text-xs text-white/40">{t('offline')}</span>}
+          {admin && <span title={t('admin')}><Crown className="ml-1.5 inline h-3.5 w-4 align-[-1px]" /></span>}
+          {local && <span className="ml-2 text-xs text-ink/40">{t('on_this_device')}</span>}
+          {!p.online && <span className="ml-2 text-xs text-ink/40">{t('offline')}</span>}
         </span>
-        {(canManage || local) && <span className="text-white/40">{open ? '▴' : '▾'}</span>}
+        {(canManage || local) && <span className="text-ink/40">{open ? '▴' : '▾'}</span>}
       </button>
       {open && local && (
         <div className="px-3 pb-3">
@@ -301,12 +303,12 @@ function SettingsScreen({ room, isAdmin, onClose }: { room: RoomInfo; isAdmin: b
     <div className="flex flex-1 flex-col gap-4">
       <div className="flex items-center gap-3">
         <button className="btn-ghost btn-small" onClick={onClose}>← {t('back')}</button>
-        <h2 className="flex-1 truncate text-lg font-bold">{gt('icon')} {t('settings')}</h2>
+        <h2 className="flex flex-1 items-center gap-2 truncate text-xl"><GameIcon id={room.gameId!} size={32} /> {t('settings')}</h2>
         <button className="btn-primary btn-small" onClick={onClose}>{t('done')}</button>
       </div>
-      {!isAdmin && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-white/60">{t('settings_read_only')}</div>}
-      {error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
-      <Suspense fallback={<div className="text-white/50">…</div>}>
+      {!isAdmin && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-ink/60">{t('settings_read_only')}</div>}
+      {error && <div className="rounded-2xl border-[3px] border-ink bg-coral px-4 py-3 font-bold text-ink shadow-hard-sm">{error}</div>}
+      <Suspense fallback={<div className="text-ink/50">…</div>}>
         <game.Settings
           config={room.config}
           readOnly={!isAdmin}
@@ -330,7 +332,7 @@ function TakeOverSeats({ room, seats }: { room: RoomInfo; seats: Seat[] }) {
   if (offline.length === 0 || room.status !== 'playing') return null;
   return (
     <div className="mt-2 text-sm">
-      <button className="text-white/50 underline" onClick={() => setOpen(o => !o)}>{t('take_over_title')}</button>
+      <button className="text-ink/50 underline" onClick={() => setOpen(o => !o)}>{t('take_over_title')}</button>
       {open && (
         <div className="mt-2 flex flex-wrap gap-2">
           {offline.map(p => (
@@ -428,7 +430,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
         </div>
       )}
 
-      {spectator && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-white/60">{t('watching')}</div>}
+      {spectator && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-ink/60">{t('watching')}</div>}
 
       {coverName ? (
         <button onClick={() => setCover(null)} className="card flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
@@ -440,7 +442,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
         <>
           {msg?.result && !game.ownResult && <Ranking result={msg.result} players={room.players} />}
           {props && (
-            <Suspense fallback={<div className="text-white/50">…</div>}>
+            <Suspense fallback={<div className="text-ink/50">…</div>}>
               <game.Game {...props} />
             </Suspense>
           )}

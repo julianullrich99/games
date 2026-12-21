@@ -462,7 +462,9 @@ export class ShowSound {
   private duck: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private voiceBus: GainNode | null = null;
-  private voiceQueue: Array<{ clip: Promise<AudioBuffer | null>; at: number }> = [];
+  private voiceQueue: Array<{ clip: Promise<AudioBuffer | null>; at: number; text: string }> = [];
+  private talkListeners = new Set<(text: string | null) => void>();
+  private talkTimer: ReturnType<typeof setTimeout> | null = null;
   private speaking: AudioBufferSourceNode | null = null;
   private voiceVolume = readVolume(VOICE_KEY, 1);
   private tracks: Playing[] = [];
@@ -560,15 +562,30 @@ export class ShowSound {
   }
 
   /** A moderator line (music device only): after the one that is talking, music ducked */
-  say(url: string, delayMs = 0): void {
-    if (!this.music || !this.graph() || !this.ctx) return;
+  say(url: string, delayMs = 0, text = ''): boolean {
+    if (!this.music || !this.graph() || !this.ctx) return false;
     const ctx = this.ctx;
     const clip = fetch(url)
       .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then(buf => ctx.decodeAudioData(buf))
       .catch(() => null);
-    this.voiceQueue.push({ clip, at: Date.now() + Math.max(0, delayMs) });
+    this.voiceQueue.push({ clip, at: Date.now() + Math.max(0, delayMs), text });
     if (!this.speaking && this.voiceQueue.length === 1) void this.nextLine();
+    return true;
+  }
+
+  /** Who listens to what the moderator says right now (subtitles, the mouth); null = silent */
+  onTalk(fn: (text: string | null) => void): () => void {
+    this.talkListeners.add(fn);
+    return () => { this.talkListeners.delete(fn); };
+  }
+
+  private talk(text: string | null, afterMs = 0): void {
+    if (this.talkTimer) clearTimeout(this.talkTimer);
+    this.talkTimer = setTimeout(() => {
+      this.talkTimer = null;
+      for (const fn of this.talkListeners) fn(text);
+    }, Math.max(0, afterMs));
   }
 
   /** Stop talking (game left / device no longer plays the show) */
@@ -576,6 +593,7 @@ export class ShowSound {
     this.voiceQueue = [];
     try { this.speaking?.stop(); } catch { /* not started */ }
     this.speaking = null;
+    this.talk(null);
   }
 
   private async nextLine(): Promise<void> {
@@ -585,7 +603,10 @@ export class ShowSound {
     if (this.voiceQueue[0] !== item) return; // hushed meanwhile
     this.voiceQueue.shift();
     const wait = item.at - Date.now();
-    if (!buffer || !this.ctx || !this.voiceBus || !this.duck || -wait > VOICE_STALE_MS) return void this.nextLine();
+    if (!buffer || !this.ctx || !this.voiceBus || !this.duck || -wait > VOICE_STALE_MS) {
+      if (!this.voiceQueue.length) this.talk(null);
+      return void this.nextLine();
+    }
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(this.voiceBus);
@@ -594,9 +615,11 @@ export class ShowSound {
     this.duck.gain.setTargetAtTime(0.3, t - 0.02, 0.08);
     src.start(t);
     this.speaking = src;
+    this.talk(item.text, Math.max(0, wait));
     src.onended = () => {
       if (this.speaking !== src) return;
       this.speaking = null;
+      if (!this.voiceQueue.length) this.talk(null, 300);
       if (this.duck && this.ctx && !this.voiceQueue.length) this.duck.gain.setTargetAtTime(1, this.ctx.currentTime + 0.2, 0.3);
       void this.nextLine();
     };

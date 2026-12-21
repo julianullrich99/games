@@ -8,15 +8,17 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@games/shared": "*",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
     "@games/estimate": "*",
+    "@games/hitster": "*",
+    "@games/shared": "*",
+    "@games/spruchreif": "*",
+    "@games/ui": "*",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "socket.io-client": "^4.8.1",
-    "@games/ui": "*",
-    "@games/hitster": "*",
-    "@games/spruchreif": "*"
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.5",

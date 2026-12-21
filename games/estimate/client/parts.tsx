@@ -41,13 +41,13 @@ export function Results({ view, t, lang, big = false }: { view: EstimateView; t:
       {view.results.map(r => (
         <li key={r.id} className={`flex items-center gap-3 rounded-xl px-4 py-2 ${r.points > 0 ? 'bg-mint/15' : 'bg-night-700'}`}>
           <span className="flex-1 font-semibold">{nameOf(view, r.id)}</span>
-          <span className="tabular-nums text-white/80">
-            {r.guess === null ? <em className="text-white/40">{t('no_guess')}</em> : `${fmt(r.guess, lang)} ${unit}`}
+          <span className="tabular-nums text-ink/80">
+            {r.guess === null ? <em className="text-ink/40">{t('no_guess')}</em> : `${fmt(r.guess, lang)} ${unit}`}
           </span>
-          <span className={`w-36 text-right text-sm text-white/50 ${big ? 'text-xl' : ''}`}>
+          <span className={`w-36 text-right text-sm text-ink/50 ${big ? 'text-xl' : ''}`}>
             {r.diff === 0 ? t('exact') : r.diff !== null ? t('off_by', { diff: fmt(r.diff, lang) }) : ''}
           </span>
-          <span className={`w-12 text-right font-black ${r.points > 0 ? 'text-mint' : 'text-white/30'}`}>+{r.points}</span>
+          <span className={`w-12 text-right font-black ${r.points > 0 ? 'text-mint' : 'text-ink/30'}`}>+{r.points}</span>
         </li>
       ))}
     </ol>
@@ -58,11 +58,11 @@ export function Scores({ view, t, big = false }: { view: EstimateView; t: Props[
   const sorted = [...view.players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0));
   return (
     <div>
-      <h3 className={`mb-2 font-bold text-white/60 ${big ? 'text-2xl' : 'text-sm'}`}>{t('scores')}</h3>
+      <h3 className={`mb-2 font-bold text-ink/60 ${big ? 'text-2xl' : 'text-sm'}`}>{t('scores')}</h3>
       <div className="flex flex-wrap gap-2">
         {sorted.map(p => (
           <span key={p.id} className={`rounded-lg bg-night-700 px-3 py-1 ${big ? 'text-2xl' : 'text-sm'}`}>
-            {p.name} <b className="text-accent">{view.scores[p.id] ?? 0}</b>
+            {p.name} <b className="text-gold">{view.scores[p.id] ?? 0}</b>
           </span>
         ))}
       </div>
@@ -76,7 +76,7 @@ export function Answered({ view, big = false }: { view: EstimateView; big?: bool
       {view.players.map(p => {
         const done = view.answered.includes(p.id);
         return (
-          <span key={p.id} className={`rounded-lg px-3 py-1 ${big ? 'text-3xl' : 'text-sm'} ${done ? 'bg-mint/20 text-mint' : 'bg-night-700 text-white/50'}`}>
+          <span key={p.id} className={`rounded-lg px-3 py-1 ${big ? 'text-3xl' : 'text-sm'} ${done ? 'bg-mint/20 text-mint' : 'bg-night-700 text-ink/50'}`}>
             {done ? '✓ ' : ''}{p.name}
           </span>
         );
