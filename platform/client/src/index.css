@@ -70,6 +70,12 @@ body {
 .tv-stage { container-type: inline-size; }
 .paper-drop { filter: drop-shadow(0 0.35cqw 0.35cqw rgba(80, 60, 40, 0.25)) drop-shadow(0 0.1cqw 0.1cqw rgba(80, 60, 40, 0.2)); }
 .paper-sheet { background: #fffaf0 var(--paper-noise); }
+.paper-drop-sm { filter: drop-shadow(0 3px 3px rgba(30, 8, 20, 0.35)) drop-shadow(0 1px 1px rgba(30, 8, 20, 0.3)); }
+/* Phone lobby: the dark table under the book (fixed, behind everything) */
+body.book-table { background: radial-gradient(ellipse 120% 70% at 50% 0%, #7a2e52, #42142a 60%, #2c0c1c) fixed #2c0c1c; }
+.ribbon-btn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem; font-family: 'Lilita One', sans-serif; font-size: 1.25rem; letter-spacing: 0.03em; color: #fff; background: #ff6f5e; clip-path: polygon(0 0, 100% 0, 97% 50%, 100% 100%, 0 100%, 3% 50%); transition: transform 0.08s; }
+.ribbon-btn:active:not(:disabled) { transform: translateY(2px); }
+.ribbon-btn:disabled { opacity: 0.5; }
 .paper-tape { position: absolute; z-index: 1; width: 9cqw; height: 2.2cqw; background: rgba(255, 201, 77, 0.75); transform: rotate(-6deg); mix-blend-mode: multiply; clip-path: polygon(3% 0, 97% 4%, 100% 50%, 97% 96%, 3% 100%, 0 50%); }
 .paper-tag { background: #fff var(--paper-noise); clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); filter: drop-shadow(0 0.15cqw 0.1cqw rgba(80, 60, 40, 0.3)); }
 .paper-bubble { background: #fff var(--paper-noise); filter: drop-shadow(0 0.3cqw 0.25cqw rgba(80, 60, 40, 0.3)); }

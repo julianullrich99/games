@@ -3,6 +3,7 @@
    --mustard/--orange/--teal/--red are fills; the .sr-<colour> text classes use darker shades. */
 
 .sr {
+  overflow-wrap: anywhere; hyphens: auto; /* long German compounds must wrap, not push the layout sideways */
   --bg: #f6efe2;
   --surface: #fffaf0;
   --surface-2: #f4ead9;
@@ -22,7 +23,7 @@
 .sr-display { font-family: 'Lilita One', 'Nunito Variable', system-ui, sans-serif; font-weight: 400; letter-spacing: 0.02em; text-shadow: 0 2px 0 rgba(80, 60, 40, 0.15); }
 .sr-muted { color: var(--muted); }
 .sr-orange { color: #d6337f; }
-.sr-mustard { color: #d98a00; }
+.sr-mustard { color: #b06a00; }
 .sr-teal { color: #158a76; }
 .sr-card { background: var(--surface) var(--noise); border-radius: 14px; box-shadow: var(--shadow); }
 .sr-card-2 { background: #fff var(--noise); border-radius: 12px; box-shadow: 0 1px 2px rgba(80, 60, 40, 0.22), 0 3px 8px rgba(80, 60, 40, 0.1); }

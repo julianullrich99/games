@@ -43,6 +43,12 @@ export interface Services {
 
 /** Songs drawn again per turn when Spotify can't play them */
 const MAX_REPLACEMENTS = 2;
+/**
+ * Audio of a turn still unresolved after this long lost its async result (ctx.run does not
+ * survive a server restart): start it again when a player comes back. Every Spotify request
+ * times out after 5 s, so a live request is never this old.
+ */
+export const AUDIO_STALE_MS = 15_000;
 
 export function emptyStats(): EntityStats {
   return { turns: 0, kept: 0, streak: 0, bestStreak: 0, steals: 0, named: 0 };
@@ -240,17 +246,43 @@ export function createRules(services: Services) {
       named: false,
     };
     if (seconds !== null) ctx.schedule(T_PLACE, seconds * 1000, { type: 'timeout', seq });
-    ctx.log('turn', `${nameOf(state, activeId)}${replaced ? ` (new song #${replaced})` : ''}: ${song(card)} | deck ${state.deck.length} left${seconds !== null ? ` | ${seconds}s` : ''}`);
+    const sp = services.speaker(ctx.room);
+    ctx.log('turn', `${nameOf(state, activeId)}${replaced ? ` (new song #${replaced})` : ''}: ${song(card)} | ${sp ? `full song on ${sp.deviceName}` : 'previews'} | deck ${state.deck.length} left${seconds !== null ? ` | ${seconds}s` : ''}`);
     if (!replaced) stats(state, timelineOf(state, activeId)).turns += 1;
 
     startAudio(state, ctx, hadSpeaker);
+    askYear(state, ctx);
+    return state;
+  }
+
+  /** Original year of the card in play (MusicBrainz, urgent); comes back as a 'year' action */
+  function askYear(state: HitsterState, ctx: Ctx): void {
+    const turn = state.turn!;
+    const card = turn.card!;
+    const { seq } = turn;
     ctx.run(() => services.originalYear(card), res => ({
       type: 'year',
       seq,
       trackId: card.trackId,
       year: res instanceof Error || res === undefined ? null : res,
+      unknown: res instanceof Error || res === undefined,
     }));
-    return state;
+  }
+
+  /**
+   * Async results of the running turn are lost when the server restarts (ctx.run). When a
+   * player comes back, ask again for what is still missing: the card's year (lookups are
+   * cached and deduplicated) and audio that never resolved.
+   */
+  function recoverLostWork(state: HitsterState, ctx: Ctx): void {
+    const turn = state.turn;
+    if (state.over || !turn?.card || (turn.phase !== 'place' && turn.phase !== 'challenge')) return;
+    if (!turn.yearChecked) askYear(state, ctx);
+    const unresolved = turn.streamUrl === undefined && !turn.speaker;
+    if (unresolved && (turn.audioAt === undefined || ctx.now - turn.audioAt > AUDIO_STALE_MS)) {
+      ctx.log('audio', `turn audio never resolved (restart?) — starting it again`);
+      startAudio(state, ctx, false);
+    }
   }
 
   /**
@@ -261,6 +293,7 @@ export function createRules(services: Services) {
     const turn = state.turn!;
     const card = turn.card!;
     turn.audioSeq += 1;
+    turn.audioAt = ctx.now;
     turn.streamUrl = undefined;
     turn.playAt = undefined;
     turn.speaker = undefined;
@@ -292,6 +325,7 @@ export function createRules(services: Services) {
     addLog(state, { event: 'spotify_fallback', device });
     ctx.log('spotify', `${why} on ${device} — previews this turn`);
     turn.audioSeq += 1;
+    turn.audioAt = ctx.now;
     ctx.run(() => services.pause(ctx.room), () => ({ type: 'noop' }));
     previews(state, ctx);
     return state;
@@ -443,7 +477,11 @@ export function createRules(services: Services) {
       if (action.type === 'noop') return state;
       if (action.type === 'audio_changed') {
         // Mode / device changed: the running turn plays on the new output, from the start
-        if (turn?.card && (turn.phase === 'place' || turn.phase === 'challenge')) startAudio(state, ctx, !!turn.speaker);
+        if (!turn?.card || (turn.phase !== 'place' && turn.phase !== 'challenge')) return state;
+        // Previews before and after (e.g. the TV registered while previews are on): let them play on
+        if (turn.speaker === null && !services.speaker(ctx.room)) return state;
+        ctx.log('audio', `audio changed mid-turn — ${turn.speaker ? `was full song on ${turn.speaker}` : 'was previews'}, restarting`);
+        startAudio(state, ctx, !!turn.speaker);
         return state;
       }
       if (!turn || !('seq' in action) || action.seq !== turn.seq) return state; // stale
@@ -494,6 +532,16 @@ export function createRules(services: Services) {
           return state;
         case 'year':
           if (turn.phase === 'flip' || !turn.card || turn.card.trackId !== action.trackId) return state;
+          if (action.unknown) {
+            // MusicBrainz couldn't be asked (throttled): try once more while the turn runs
+            if (!turn.yearRetried) {
+              turn.yearRetried = true;
+              ctx.log('years', `"${turn.card.title}": MusicBrainz not reachable — asking again`);
+              askYear(state, ctx);
+            }
+            return state;
+          }
+          turn.yearChecked = true;
           if (action.year !== null && action.year < turn.card.releaseYear) {
             ctx.log('years', `"${turn.card.title}" – ${turn.card.artist}: ${turn.card.releaseYear} → ${action.year} (MusicBrainz)`);
             turn.card.releaseYear = action.year;
@@ -615,6 +663,7 @@ export function createRules(services: Services) {
         if (turn.phase === 'place') ctx.cancel(T_OFFLINE);
         if (turn.phase === 'waiting') return startTurn(state, ctx);
       }
+      recoverLostWork(state, ctx);
       return state;
     }
 

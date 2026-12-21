@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Crown } from './Crown';
 import { GameIcon } from './GameIcon';
 import { Avatar, CutLetters, Host } from '@games/ui';
@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { roomClient } from '../socket/roomClient';
 import { useRoom } from '../socket/useRoom';
 import { Qr, joinUrl } from './Qr';
+import { torn } from './paper';
 import { Ranking } from './Ranking';
 import { MuteToggle } from './MuteToggle';
 import { MusicToggle } from './MusicToggle';
@@ -59,7 +60,7 @@ export function TvScreen({ code }: { code: string }) {
           <LanguageSwitcher />
         </div>
         {needsTap && (
-          <button className="btn-primary absolute bottom-4 left-1/2 z-20 -translate-x-1/2 text-base" onClick={() => setNeedsTap(false)}>
+          <button className="btn-primary absolute left-1/2 top-4 z-20 -translate-x-1/2 text-base" onClick={() => setNeedsTap(false)}>
             🔊 {t('tv_tap_for_sound')}
           </button>
         )}
@@ -69,32 +70,32 @@ export function TvScreen({ code }: { code: string }) {
   }
 
   return (
-    <div className="flex min-h-full flex-col p-8 text-xl">
-      <header className="mb-6 flex items-center gap-6">
-        <div className="title-pop flex -rotate-2 items-center gap-4 text-5xl">{game && room.gameId && <GameIcon id={room.gameId} size={64} />}{game ? gt('name') : t('app_name')}</div>
+    <div className="flex h-[100dvh] flex-col overflow-hidden px-8 pb-6 pt-5 text-xl">
+      <header className="mb-4 flex shrink-0 items-center gap-6">
+        <div className="title-pop flex -rotate-2 items-center gap-4 text-5xl">{game && room.gameId && <GameIcon id={room.gameId} size={56} />}{game ? gt('name') : t('app_name')}</div>
         <div className="flex-1" />
-        <div className="text-right">
-          <div className="title-pop text-5xl tracking-[0.25em] !text-coral">{room.code}</div>
-          <div className="text-base font-bold text-ink/60">{window.location.host}</div>
-        </div>
-        <Qr text={url} className="h-24 w-24 border-[3px] border-ink" />
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex items-center gap-2">
           <MusicToggle big tv room={room} />
           <MuteToggle big />
           <LanguageSwitcher />
         </div>
+        <div className="text-right">
+          <div className="title-pop text-5xl tracking-[0.25em] !text-coral">{room.code}</div>
+          <div className="text-base font-bold text-ink/60">{window.location.host}</div>
+        </div>
+        <Qr text={url} className="h-20 w-20 border-[3px] border-ink" />
       </header>
 
       {needsTap && (
-        <button className="mb-4 rounded-xl bg-accent/20 px-4 py-3 text-left text-gold" onClick={() => setNeedsTap(false)}>
+        <button className="btn-primary fixed bottom-4 left-1/2 z-40 -translate-x-1/2 text-base" onClick={() => setNeedsTap(false)}>
           🔊 {t('tv_tap_for_sound')}
         </button>
       )}
 
-      {!snap.connected && <div className="mb-4 rounded-xl bg-coral/20 px-4 py-2 text-coral">{t('disconnected')}</div>}
+      {!snap.connected && <div className="mb-4 shrink-0 rounded-xl bg-coral/20 px-4 py-2 font-bold text-[#c0392b]">{t('disconnected')}</div>}
 
       {(
-        <div className="flex flex-1 flex-col gap-6">
+        <FitToScreen>
           {view.result && !game?.ownResult && <Ranking result={view.result} players={room.players} big />}
           {Tv && (
             <Suspense fallback={null}>
@@ -121,16 +122,44 @@ export function TvScreen({ code }: { code: string }) {
               />
             </Suspense>
           )}
-        </div>
+        </FitToScreen>
       )}
     </div>
   );
 }
 
-/** Seats shown on the TV: every player, then free places up to a full row (at least 8) */
-function slotCount(players: number): number {
+/** Shrinks the game's TV view when it is taller than the screen (many players, 720p TVs), so nothing is cut off */
+function FitToScreen({ children }: { children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const o = outer.current, i = inner.current;
+    if (!o || !i) return;
+    const fit = () => {
+      const s = Math.min(1, o.clientHeight / Math.max(1, i.offsetHeight));
+      setScale(prev => (Math.abs(prev - s) < 0.01 ? prev : s));
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(o);
+    ro.observe(i);
+    fit();
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={outer} className="relative min-h-0 flex-1">
+      <div ref={inner} className="flex flex-col gap-6"
+        style={scale < 1 ? { transform: `scale(${scale})`, transformOrigin: 'top center' } : undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Seats shown on the TV: every player, then free places up to a full row (at least 8), never more than the game allows */
+function slotCount(players: number, max = Infinity): number {
   const cols = players > 8 ? 6 : 4;
-  return Math.max(8, Math.ceil((players + 1) / cols) * cols);
+  return Math.max(players, Math.min(max, Math.max(8, Math.ceil((players + 1) / cols) * cols)));
 }
 
 /** Lobby on the big screen: an open storybook. Left page: game, QR and code; right page: the cast on the village square. */
@@ -154,36 +183,36 @@ function TvLobby({ room, url }: { room: RoomInfo; url: string }) {
     const id = setTimeout(() => setTalking(false), Math.min(6000, 400 + line.length * 55));
     return () => clearTimeout(id);
   }, [line]);
-  const slots = slotCount(room.players.length);
+  const slots = slotCount(room.players.length, listing?.maxPlayers);
   const cols = slots > 8 ? 6 : 4;
 
   const rows = Math.ceil(slots / cols);
   const size = cols === 4 ? (rows > 2 ? 4.6 : 5.6) : rows > 3 ? 3.3 : 4;
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-night-950" style={{ backgroundImage: 'var(--paper-noise)' }}>
-      {/* The book art is scaled so its pages sit at: left 11.6–49.3cqw, right 53.1–86.9cqw, 3.9–51.4cqw down */}
+    <div className="absolute inset-0 flex items-center justify-center bg-[#42142a]">
+      {/* The book art is scaled so its pages sit at: left 13.8–50.4cqw, right 50.4–87.5cqw, 2.3–50cqw down */}
       <div className="tv-stage relative aspect-video w-[min(100vw,177.78vh)] bg-[length:125%] bg-center bg-no-repeat text-ink" style={{ backgroundImage: 'url(/art/book/book.webp)' }}>
-        <div className="absolute left-[2cqw] top-[1.4cqw] z-10 text-[2.6cqw]"><CutLetters text={t('app_name')} /></div>
+        <div className="absolute left-[2cqw] top-[1.2cqw] z-10 text-[2.6cqw]"><CutLetters text={t('app_name')} /></div>
 
         {/* left page */}
-        <div className="absolute left-[11.6cqw] top-[3.9cqw] flex h-[47.5cqw] w-[37.7cqw] flex-col items-center pt-[2.4cqw] text-center">
+        <div className="absolute left-[13.8cqw] top-[2.3cqw] flex h-[47.7cqw] w-[36.6cqw] flex-col items-center pt-[3cqw] text-center">
           <div className="relative grid h-[7.4cqw] w-[31cqw] place-items-center bg-contain bg-center bg-no-repeat" style={{ backgroundImage: 'url(/art/book/ribbon.webp)' }}>
             <span className="-mt-[0.4cqw] max-w-[22cqw] truncate font-display text-[3.2cqw] text-white [text-shadow:0_0.2cqw_0_rgba(150,40,30,.35)]">{gt ? gt('name') : t('app_name')}</span>
           </div>
           <div className="mt-[1.6cqw] rounded-[0.8cqw] bg-white p-[0.8cqw] shadow-hard"><Qr text={url} className="h-[15cqw] w-[15cqw] !rounded-[0.4cqw]" /></div>
-          <div className="mt-[1.2cqw] text-[1.6cqw] font-extrabold text-ink/70">{t('tv_join_at')} {window.location.host}</div>
+          <div className="mt-[1.2cqw] text-[1.6cqw] font-extrabold text-ink">{t('tv_join_at')} {window.location.host}</div>
           <div className="mt-[0.6cqw] text-[1.8cqw] font-extrabold">{t('room_code')}</div>
           <div className="font-display text-[6cqw] leading-none tracking-[0.25em] text-ink">{room.code}</div>
         </div>
 
         {/* right page: the village square */}
-        <div className="paper-drop absolute left-[54.4cqw] top-[5.4cqw] h-[44.4cqw] w-[31.2cqw] rotate-[0.4deg]">
+        <div className="paper-drop absolute left-[53.4cqw] top-[4.6cqw] h-[43.4cqw] w-[31.6cqw] rotate-[0.4deg]">
           <div className="relative h-full w-full bg-cover bg-center" style={{ backgroundImage: 'url(/art/book/scene.webp)', clipPath: torn(5, 50, 1.2) }}>
             <div className="paper-tag absolute left-1/2 top-[1.4cqw] -translate-x-1/2 px-[2.2cqw] py-[0.5cqw] font-display text-[2.2cqw]">
               {listing && listing.maxPlayers <= 12 ? t('tv_count_of', { count: room.players.length, max: listing.maxPlayers }) : t('player_count', { count: room.players.length })}
             </div>
-            <ul className="absolute inset-x-[1.4cqw] bottom-[6.2cqw] top-[15cqw] grid content-end gap-x-[0.6cqw] gap-y-[0.8cqw]" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+            <ul className="absolute inset-x-[1.4cqw] bottom-[7.4cqw] top-[13.4cqw] grid content-end gap-x-[0.6cqw] gap-y-[0.8cqw]" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
               {Array.from({ length: slots }, (_, i) => {
                 const p = room.players[i];
                 return p ? (
@@ -193,18 +222,18 @@ function TvLobby({ room, url }: { room: RoomInfo; url: string }) {
                         <AvatarFill name={p.name} avatar={p.avatar} dim={!p.online} />
                       </span>
                     </span>
-                    <span className={`paper-tag line-clamp-2 max-w-full break-words px-[0.7cqw] py-[0.15cqw] text-center font-extrabold leading-tight ${p.online ? '' : 'opacity-50'}`} style={{ fontSize: `${Math.max(1, size * 0.23)}cqw` }}>
+                    <span className={`paper-tag line-clamp-2 max-w-[115%] px-[0.8cqw] [overflow-wrap:normal] py-[0.2cqw] text-center font-black leading-tight text-ink ${p.online ? '' : 'opacity-50'}`} style={{ fontSize: `${Math.max(1, size * 0.23)}cqw` }}>
                       {room.admins.includes(p.id) && <Crown className="mr-[0.3cqw] inline h-[1em] w-[1.3em] align-[-0.1em]" />}{p.name}
                     </span>
                   </li>
                 ) : (
                   <li key={`free-${i}`} className="flex flex-col items-center gap-[0.4cqw]">
-                    <span className="grid place-items-center rounded-full border-[0.25cqw] border-dashed !border-ink/30 bg-white/40 font-display text-ink/35" style={{ width: `${size}cqw`, height: `${size}cqw`, fontSize: `${size * 0.4}cqw` }}>+</span>
+                    <span className="grid place-items-center rounded-full border-[0.25cqw] border-dashed !border-white bg-white/35 font-display text-white" style={{ width: `${size}cqw`, height: `${size}cqw`, fontSize: `${size * 0.4}cqw` }}>+</span>
                   </li>
                 );
               })}
             </ul>
-            <div key={line} className="absolute inset-x-[2cqw] bottom-[1.4cqw] animate-pop rounded-full bg-[#5b4a72]/90 px-[1.6cqw] py-[0.8cqw] text-center text-[1.45cqw] font-bold leading-snug text-white">
+            <div key={line} className="absolute inset-x-[2cqw] bottom-[1.2cqw] line-clamp-2 animate-pop rounded-[2cqw] bg-[#5b4a72]/90 px-[1.6cqw] py-[0.7cqw] text-center text-[1.35cqw] font-bold leading-snug text-white">
               {line}
             </div>
           </div>
@@ -221,23 +250,10 @@ function TvLobby({ room, url }: { room: RoomInfo; url: string }) {
   );
 }
 
-/** clip-path polygon with deckled (torn paper) edges; stable per seed */
-function torn(seed: number, n = 46, depth = 1.4): string {
-  let x = seed;
-  const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647) * depth;
-  const pts: string[] = [];
-  const h = Math.round(n / 2);
-  for (let i = 0; i <= n; i++) pts.push(`${(i * 100) / n}% ${rnd()}%`);
-  for (let i = 0; i <= h; i++) pts.push(`${100 - rnd()}% ${(i * 100) / h}%`);
-  for (let i = 0; i <= n; i++) pts.push(`${100 - (i * 100) / n}% ${100 - rnd()}%`);
-  for (let i = 0; i <= h; i++) pts.push(`${rnd()}% ${100 - (i * 100) / h}%`);
-  return `polygon(${pts.join(',')})`;
-}
-
 /** Avatar that fills its box (sizes in container units) */
 function AvatarFill({ name, avatar, dim }: { name: string; avatar: string; dim: boolean }) {
   return (
-    <span className="block h-full w-full [&>span]:!h-full [&>span]:!w-full [&>span]:!shadow-[0_0.3cqw_0.3cqw_rgba(80,60,40,.35)]">
+    <span className="block h-full w-full [&>span]:!h-full [&>span]:!w-full [&>span]:!shadow-[0_0_0_0.3cqw_#fff,0_0.4cqw_0.5cqw_rgba(40,20,30,.45)]">
       <Avatar name={name} avatar={avatar} size={64} dim={dim} />
     </span>
   );

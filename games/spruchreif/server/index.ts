@@ -73,7 +73,7 @@ export function validateConfig(raw: unknown): { config: SpruchConfig } | { error
 
 export default defineGame<SpruchState, SpruchAction, SpruchConfig, SpruchView>({
   id: 'spruchreif',
-  meta: { minPlayers: MIN_ACTIVE, maxPlayers: 12, tv: true },
+  meta: { minPlayers: MIN_ACTIVE, maxPlayers: 20, tv: true },
   defaultConfig: DEFAULT_CONFIG,
   validateConfig,
 

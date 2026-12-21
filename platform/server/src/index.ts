@@ -268,10 +268,17 @@ io.on('connection', (socket: GameServerSocket) => {
     reply(ack, s ? rooms.action(s.code, s.player, req?.action) : notInRoom);
   });
 
+  // Diagnostics from the browser: at most 60 lines a minute per socket
+  let debugLogTimes: number[] = [];
   socket.on('debug:log', req => {
     if (!socket.data.code || typeof req?.message !== 'string') return;
-    const area = String(req.area ?? 'client').slice(0, 20);
-    log(socket.data.code, `client ${socket.data.name} ${area}`, req.message.slice(0, 400));
+    const t = Date.now();
+    debugLogTimes = debugLogTimes.filter(at => t - at < 60_000);
+    if (debugLogTimes.length >= 60) return;
+    debugLogTimes.push(t);
+    // One line each: no forged log lines from a browser
+    const area = String(req.area ?? '').replace(/[^\w-]/g, '').slice(0, 20) || 'client';
+    log(socket.data.code, `client ${socket.data.name} ${area}`, req.message.replace(/[\r\n]+/g, ' ').slice(0, 400));
   });
 
   socket.on('disconnect', () => {

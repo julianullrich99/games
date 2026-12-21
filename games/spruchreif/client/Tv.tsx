@@ -28,7 +28,7 @@ export default function Tv(props: Props) {
       {view.paused?.reason === 'players' && <div className="sr-card px-6 py-4 text-2xl" style={{ background: 'rgba(239,91,76,0.18)' }}>{t('paused_players')}</div>}
       <Stage view={view} players={players} t={t} now={now} big />
       {['input', 'vote', 'whoWroteIt'].includes(view.phase) && <DoneChips view={view} players={players} t={t} big />}
-      {(view.phase === 'result' || view.phase === 'authors') && <Scoreboard view={view} players={players} t={t} big delta={lastPoints(view)} />}
+      {(view.phase === 'result' || (view.phase === 'authors' && view.players.length <= 12)) && <Scoreboard view={view} players={players} t={t} big delta={lastPoints(view)} />}
       {moderator}
     </div>
   );
@@ -38,8 +38,11 @@ export default function Tv(props: Props) {
 function Moderator({ text }: { text: string | null }) {
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 z-30 flex items-end gap-3" aria-live="polite">
-      <Host talking={!!text} className="h-48 w-44 shrink-0 drop-shadow-[0_6px_0_rgba(0,0,0,0.35)]" />
-      {text && <div key={text} className="sr-bubble sr-pop mb-24 max-w-[46vw] text-3xl">{text}</div>}
+      {/* Only on screen while talking, so it never sits on top of lists */}
+      <div className={`shrink-0 transition-all duration-500 ${text ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
+        <Host talking={!!text} className="h-40 w-36 drop-shadow-[0_6px_0_rgba(0,0,0,0.35)]" />
+      </div>
+      {text && <div key={text} className="sr-bubble sr-pop mb-20 max-w-[46vw] text-3xl">{text}</div>}
     </div>
   );
 }

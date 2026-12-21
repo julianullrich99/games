@@ -136,7 +136,7 @@ function viewTurn(state: HitsterState, viewer: Viewer): TurnView | null {
 
 export default defineGame<HitsterState, HitsterAction, HitsterConfig, HitsterView>({
   id: 'hitster',
-  meta: { minPlayers: 1, maxPlayers: 12, tv: true, teams: true },
+  meta: { minPlayers: 1, maxPlayers: 20, tv: true, teams: true },
   defaultConfig: { source: '', mode: 'original', cardsToWin: CARDS_TO_WIN.default, turnSeconds: 60, tokensEnabled: true },
 
   validateConfig(raw) {

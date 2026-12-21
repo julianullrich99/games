@@ -59,7 +59,7 @@ export function Teams({ room, seats, check }: { room: RoomInfo; seats: Seat[]; c
                 {room.teams.map(team => (
                   <button
                     key={team.id}
-                    className={`btn-small btn ${mine === team.id ? 'bg-accent text-night-950' : 'bg-night-700'}`}
+                    className={`btn-small btn ${mine === team.id ? 'bg-accent text-ink' : 'bg-night-700'}`}
                     onClick={() => void roomClient.teamJoin(seat.id, team.id).then(check)}
                   >
                     {team.name}

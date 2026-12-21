@@ -13,11 +13,11 @@ export function Ranking({ result, players, big = false }: { result: GameResult; 
       <h2 className={`mb-3 font-bold ${big ? 'text-4xl' : 'text-xl'}`}>{t('final_ranking')}</h2>
       <ol className="space-y-2">
         {result.ranking.map(r => (
-          <li key={r.id} className={`flex items-center gap-3 rounded-xl bg-night-700 px-4 py-2 ${big ? 'text-3xl' : 'text-lg'}`}>
-            <span className="w-10 text-center">{MEDALS[r.place - 1] ?? t('place', { place: r.place })}</span>
+          <li key={r.id} className={`flex items-center gap-3 rounded-xl bg-night-700 px-3 py-2 sm:px-4 ${big ? 'text-3xl' : 'text-lg'}`}>
+            <span className="w-10 shrink-0 text-center">{MEDALS[r.place - 1] ?? t('place', { place: r.place })}</span>
             <Avatar name={name(r.id)} avatar={players.find(p => p.id === r.id)?.avatar} size={big ? 48 : 30} />
-            <span className="flex-1 font-semibold">{name(r.id)}</span>
-            {r.score !== undefined && <span className="text-ink/70">{t('points', { count: r.score })}</span>}
+            <span className="min-w-0 flex-1 truncate font-semibold">{name(r.id)}</span>
+            {r.score !== undefined && <span className="shrink-0 whitespace-nowrap text-ink/70">{t('points', { count: r.score })}</span>}
           </li>
         ))}
       </ol>

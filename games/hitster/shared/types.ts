@@ -94,6 +94,12 @@ export interface Turn {
   result?: TurnResult;
   /** Server time the next turn starts (flip) */
   nextAt?: number;
+  /** Server time the turn's audio was last (re)started — to spot a result lost in a restart */
+  audioAt?: number;
+  /** MusicBrainz answered for the card in play (a year or "unknown song") */
+  yearChecked?: boolean;
+  /** The year lookup couldn't ask MusicBrainz once and was tried again */
+  yearRetried?: boolean;
 }
 
 export type LogEvent =
@@ -162,7 +168,8 @@ export type HitsterAction =
   /** Audio settings changed mid-turn (mode, device, unlink) */
   | { type: 'audio_changed' }
   | { type: 'noop' }
-  | { type: 'year'; seq: number; trackId: string; year: number | null };
+  /** `unknown`: MusicBrainz couldn't be asked (throttled, offline) — not an answer */
+  | { type: 'year'; seq: number; trackId: string; year: number | null; unknown?: boolean };
 
 export interface EntityView {
   id: string;

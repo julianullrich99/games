@@ -247,7 +247,8 @@ describe('hitster rules', () => {
 
   it('drops stale audio results after an audio restart', () => {
     let { state } = game([card(1980), card(2000)]);
-    state = act(state, 'system', { type: 'audio_changed' });
+    // Full songs switched on while the preview was still loading
+    state = speakerRules.onAction(state, 'system', { type: 'audio_changed' }, fakeCtx(2000).ctx);
     expect(state.turn?.audioSeq).toBe(2);
     const f = fakeCtx(5000);
     state = rules.onAction(state, 'system', { type: 'audio', seq: 1, audioSeq: 1, streamUrl: 'old' }, f.ctx);
@@ -290,6 +291,84 @@ describe('hitster rules', () => {
     state = sa({ type: 'verify', seq, audioSeq: aseq, verdict: 'not_playing' });
     expect(state.turn?.speaker).toBeNull();
     expect(state.log.some(l => l.event === 'spotify_fallback')).toBe(true);
+  });
+
+  it('an audio change while previews stay previews lets them play on', () => {
+    let { state } = game([card(1980), card(2000)]);
+    state = act(state, 'system', { type: 'audio', seq: 1, audioSeq: 1, streamUrl: 'u' });
+    expect(state.turn?.speaker).toBeNull();
+    const f = fakeCtx(3000);
+    state = rules.onAction(state, 'system', { type: 'audio_changed' }, f.ctx);
+    expect(state.turn?.audioSeq).toBe(1);
+    expect(state.turn?.streamUrl).toBe('u');
+    expect(f.runs).toHaveLength(0);
+    // Switched to full songs: the running turn moves to the device right away, deadline kept
+    const deadline = state.turn!.deadline;
+    const f2 = fakeCtx(4000);
+    state = speakerRules.onAction(state, 'system', { type: 'audio_changed' }, f2.ctx);
+    expect(state.turn?.audioSeq).toBe(2);
+    expect(state.turn?.streamUrl).toBeUndefined();
+    expect(f2.runs).toHaveLength(1); // play
+    expect(state.turn?.deadline).toBe(deadline);
+  });
+
+  it('full song → previews mid-turn pauses the device and restarts the previews', () => {
+    const state0 = createState(players, null, config(), [card(1970), card(1990), card(1980), card(2000)], () => 0.5);
+    let state = speakerRules.start(state0, fakeCtx().ctx);
+    state = speakerRules.onAction(state, 'system', { type: 'speaker', seq: 1, audioSeq: 1, ok: true, deviceName: 'Wohnzimmer' }, fakeCtx(3000).ctx);
+    const f = fakeCtx(4000);
+    state = rules.onAction(state, 'system', { type: 'audio_changed' }, f.ctx);
+    expect(state.turn?.speaker).toBeNull();
+    expect(f.runs).toHaveLength(2); // pause + preview url
+  });
+
+  it('a song Spotify cannot play is replaced at most twice per turn, then previews', () => {
+    const deck = [card(1970), card(1990), card(1980), card(2000), card(2010), card(1960)];
+    let state = speakerRules.start(createState(players, null, config(), deck, () => 0.5), fakeCtx().ctx);
+    const sa = (action: HitsterAction) => speakerRules.onAction(state, 'system', action, fakeCtx(3000).ctx);
+    for (let i = 0; i < 3; i++) {
+      const { seq, audioSeq } = state.turn!;
+      state = sa({ type: 'speaker', seq, audioSeq, ok: true, deviceName: 'Wohnzimmer' });
+      state = sa({ type: 'verify', seq, audioSeq, verdict: 'other' });
+    }
+    expect(state.turn?.replaced).toBe(2);
+    expect(state.turn?.activeId).toBe('a');
+    expect(state.turn?.speaker).toBeNull();
+    expect(state.log.filter(l => l.event === 'song_replaced')).toHaveLength(2);
+    expect(state.log.some(l => l.event === 'spotify_fallback')).toBe(true);
+  });
+
+  it('a year lookup that could not ask MusicBrainz is tried once more', () => {
+    let { state } = game([card(2017, 'Old Song'), card(2000)]);
+    const trackId = state.turn!.card!.trackId;
+    const f = fakeCtx(3000);
+    state = rules.onAction(state, 'system', { type: 'year', seq: 1, trackId, year: null, unknown: true }, f.ctx);
+    expect(f.runs).toHaveLength(1);
+    const f2 = fakeCtx(4000);
+    state = rules.onAction(state, 'system', { type: 'year', seq: 1, trackId, year: null, unknown: true }, f2.ctx);
+    expect(f2.runs).toHaveLength(0);
+    state = act(state, 'system', { type: 'year', seq: 1, trackId, year: 1975 });
+    expect(state.turn?.card?.releaseYear).toBe(1975);
+    expect(state.turn?.yearChecked).toBe(true);
+  });
+
+  it('after a restart, a returning player restarts audio and the year lookup that were lost', () => {
+    let { state } = game([card(1980), card(2000)]); // started at 1000: audio + year runs pending
+    // Restart: those runs are gone. Anna comes back 20 s later.
+    const f = fakeCtx(21_000);
+    state = rules.onPlayerChange!(state, 'a', 'online', f.ctx);
+    expect(f.runs).toHaveLength(2); // year + preview url
+    expect(state.turn?.audioSeq).toBe(2);
+    // A quick reconnect while the audio is still loading leaves it alone
+    const f2 = fakeCtx(22_000);
+    state = rules.onPlayerChange!(state, 'b', 'online', f2.ctx);
+    expect(state.turn?.audioSeq).toBe(2);
+    // Year answered and audio resolved: nothing to recover
+    state = act(state, 'system', { type: 'year', seq: 1, trackId: state.turn!.card!.trackId, year: null });
+    state = act(state, 'system', { type: 'audio', seq: 1, audioSeq: 2, streamUrl: 'u' });
+    const f3 = fakeCtx(60_000);
+    state = rules.onPlayerChange!(state, 'a', 'online', f3.ctx);
+    expect(f3.runs).toHaveLength(0);
   });
 
   it('speaker failure falls back to previews', () => {

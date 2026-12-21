@@ -132,7 +132,7 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
                         {gt ? `${gt('name')} · ` : ''}{t('player_count', { count: r.players })}
                       </span>
                     </span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.status === 'lobby' ? 'bg-mint/20 text-mint' : 'bg-accent/20 text-gold'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.status === 'lobby' ? 'bg-mint/25 text-leaf' : 'bg-accent/20 text-gold'}`}>
                       {r.status === 'lobby' ? t('in_lobby') : t('in_game')}
                     </span>
                     <span className="font-display text-sm tracking-widest text-ink/50">{r.code}</span>

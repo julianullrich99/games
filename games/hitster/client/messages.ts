@@ -158,6 +158,7 @@ export const messages = {
     tv_player_failed: 'Spotify-Player gestört',
     tv_tap: 'Einmal tippen/klicken, damit der Ton starten darf',
     audio_settings: 'Ton & Spotify',
+    audio_live_hint: 'Änderungen gelten sofort, auch für den Song, der gerade läuft.',
 
     // Source picker
     source_suggestions: 'Vorschläge',
@@ -357,6 +358,7 @@ export const messages = {
     tv_player_failed: 'Spotify player failed',
     tv_tap: 'Tap/click once so sound may start',
     audio_settings: 'Sound & Spotify',
+    audio_live_hint: 'Changes apply right away, including the song playing now.',
 
     // Source picker
     source_suggestions: 'Suggestions',

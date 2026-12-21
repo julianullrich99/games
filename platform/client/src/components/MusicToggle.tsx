@@ -51,7 +51,7 @@ export function MusicToggle({ big = false, room = null, isAdmin = false, tv = fa
         <div className="absolute right-0 top-full z-50 mt-2 flex w-64 flex-col gap-3 rounded-2xl bg-night-800 p-4 text-left text-sm shadow-2xl ring-1 ring-ink/10">
           <button
             type="button"
-            className={`btn btn-small ${on ? 'bg-accent text-night-950' : 'bg-night-600'}`}
+            className={`btn btn-small ${on ? 'bg-accent text-ink' : 'bg-night-600'}`}
             onClick={() => {
               roomClient.log('audio', `background music ${on ? 'off' : 'on'}`);
               setMusicPref(on ? 'off' : 'on');

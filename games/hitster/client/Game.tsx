@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CHALLENGE_MS, COOP } from '../shared/types';
 import {
   Coins,
@@ -26,7 +26,7 @@ import {
   useTurnAudio,
   type Props,
 } from './parts';
-import { AudioPanel } from './spotify';
+import { AudioPanel, useAudioStatus } from './spotify';
 
 type Guess = { title: string; artist: string; year: string };
 const NO_GUESS: Guess = { title: '', artist: '', year: '' };
@@ -34,12 +34,16 @@ const NO_GUESS: Guess = { title: '', artist: '', year: '' };
 export default function Game(props: Props) {
   const { view, me, players, send, sendAs, otherSeats, t, serverTime, audio, admin, request, lang } = props;
   useTurnAudio(props);
+  // Whoever connected Spotify may change the audio mid-game too, not only admins
+  const { status: audioStatus } = useAudioStatus(request, lang, 30_000);
+  const canChangeAudio = admin || !!audioStatus?.canManage;
   const now = useNow(serverTime);
   const turn = view.turn;
   const mine = isMyTurn(view, me);
   const [slot, setSlot] = useState<number | null>(null);
   const [guess, setGuess] = useState<Guess>(NO_GUESS);
   const [sheet, setSheet] = useState<'audio' | 'history' | null>(null);
+  const bottomBar = useBottomBar();
   const [showMine, setShowMine] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +75,7 @@ export default function Game(props: Props) {
     <div className="flex items-center justify-between gap-2">
       <span className="hx-display hx-poster-text text-3xl">hitster<span style={{ color: 'var(--sun)' }}>.</span></span>
       <span className="flex items-center gap-2">
-        {admin && (
+        {canChangeAudio && (
           <button type="button" className="hx-icon-btn" style={{ width: 40, height: 40 }} aria-label={t('audio_settings')} title={t('audio_settings')} onClick={() => setSheet('audio')}>
             <IconSpeaker size={18} />
           </button>
@@ -83,6 +87,7 @@ export default function Game(props: Props) {
 
   const audioSheet = sheet === 'audio' && (
     <Sheet title={t('audio_settings')} onClose={() => setSheet(null)} closeLabel={t('close')}>
+      <p className="mb-3 text-xs hx-muted">{t('audio_live_hint')}</p>
       <AudioPanel request={request} t={t} lang={lang} />
       <button type="button" className="hx-btn hx-btn-secondary mt-5 w-full" onClick={() => setSheet(null)}>{t('close')}</button>
     </Sheet>
@@ -129,7 +134,7 @@ export default function Game(props: Props) {
   };
 
   return (
-    <div className="hx hx-scene flex flex-col gap-4 pb-48">
+    <div className="hx hx-scene flex flex-col gap-4" style={{ paddingBottom: bottomBar.pad }}>
       {header}
       <PlayerStrip view={view} players={players} t={t} compact />
 
@@ -202,7 +207,7 @@ export default function Game(props: Props) {
 
       {/* Fixed action area: each action shows once */}
       {mine && turn.phase === 'place' && (
-        <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: 'linear-gradient(transparent, var(--bg) 30%)' }}>
+        <div ref={bottomBar.ref} className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: 'linear-gradient(transparent, var(--bg) 30%)' }}>
           <div className="mx-auto flex max-w-lg flex-col gap-2">
             {error && <div className="hx-error rounded-xl px-3 py-2 text-sm">{error}</div>}
             <button type="button" className="hx-btn hx-btn-primary w-full text-lg" disabled={busy || slot === null}
@@ -226,7 +231,7 @@ export default function Game(props: Props) {
       )}
 
       {(challengeOpen || (iChallenged && turn.phase === 'challenge') || localChallengers.length > 0) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: 'linear-gradient(transparent, var(--bg) 30%)' }}>
+        <div ref={bottomBar.ref} className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: 'linear-gradient(transparent, var(--bg) 30%)' }}>
           <div className="mx-auto flex max-w-lg flex-col gap-2 rounded-2xl p-4 hx-surface">
             <div className="font-semibold">{t('is_wrong', { name: activeName })}</div>
             {turn.challengeEnds && (
@@ -256,6 +261,20 @@ export default function Game(props: Props) {
       {audioSheet}
     </div>
   );
+}
+
+/** The fixed action bar's height, so the page can scroll its last rows out from under it */
+function useBottomBar() {
+  const [pad, setPad] = useState(48);
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) { setPad(48); return; }
+    observer.current = new ResizeObserver(() => setPad(el.offsetHeight + 16));
+    observer.current.observe(el);
+  }, []);
+  return { ref, pad };
 }
 
 function toGuess(g: Guess): { title: string; artist: string; year?: number } | undefined {

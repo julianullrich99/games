@@ -14,7 +14,8 @@ export default {
         violet: '#a98bf5',
         sky: '#8fb8ff',
         // accent as text on paper (the fill is too light to read)
-        gold: '#d98a00',
+        gold: '#b06a00',
+        leaf: '#158a76',
         ink: '#3b2b4f',
         cream: '#fffaf0',
       },

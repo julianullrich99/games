@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Crown } from './Crown';
 import { GameIcon } from './GameIcon';
 import type { GameSettingsProps, GameUiProps, PlayerInfo, RoomInfo } from '@games/shared';
@@ -8,6 +8,7 @@ import { roomClient, type Seat } from '../socket/roomClient';
 import { useRoom } from '../socket/useRoom';
 import { Qr, joinUrl, tvUrl } from './Qr';
 import { Avatar } from '@games/ui';
+import { torn } from './paper';
 import { Ranking } from './Ranking';
 import { Teams } from './Teams';
 import { useGameListings } from '../useApi';
@@ -39,20 +40,26 @@ export function RoomScreen() {
   const inSettings = settingsOpen && room.status === 'lobby' && !!room.gameId;
 
   return (
-    <div className="mx-auto flex min-h-full max-w-2xl flex-col px-4 pb-8">
+    <div className="mx-auto flex min-h-full max-w-2xl flex-col overflow-x-clip px-4 pb-8">
       <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 border-b-[3px] border-ink bg-night-900/90 px-4 py-3 backdrop-blur">
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-lg leading-tight text-gold">{room.gameId ? gameT(room.gameId)('name') : t('app_name')}</div>
           <div className="font-display text-xs tracking-widest text-ink/60">{room.code}</div>
         </div>
         {isAdmin && room.status !== 'lobby' && (
-          <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={toLobby}>{t('back_to_lobby')}</button>
+          <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={toLobby} title={t('back_to_lobby')} aria-label={t('back_to_lobby')}>
+            <span aria-hidden className="sm:hidden">⌂</span><span className="hidden sm:inline">{t('back_to_lobby')}</span>
+          </button>
         )}
         <MusicToggle room={room} isAdmin={isAdmin} />
         <MuteToggle />
         {/* In a game the header gets crowded on small phones; the language is picked in the lobby */}
         <div className={room.status !== 'lobby' ? 'hidden shrink-0 sm:block' : 'shrink-0'}><LanguageSwitcher /></div>
-        <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={leave}>{t('leave')}</button>
+        <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={leave} title={t('leave')} aria-label={t('leave')}>
+          {room.status !== 'lobby'
+            ? <><span aria-hidden className="sm:hidden">✕</span><span className="hidden sm:inline">{t('leave')}</span></>
+            : t('leave')}
+        </button>
       </header>
 
       {!snap.connected && (
@@ -111,72 +118,101 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {error && <div className="rounded-2xl border-[3px] border-ink bg-coral px-4 py-3 font-bold text-ink shadow-hard-sm">{error}</div>}
+    <div className="flex flex-col gap-5">
+      <DarkTable />
+      {error && <div className="rounded-2xl bg-coral px-4 py-3 font-bold text-white shadow-hard-sm">{error}</div>}
 
-      <section className="sticker flex -rotate-[0.6deg] items-center gap-4">
-        <Qr text={joinUrl(room.code)} className="h-28 w-28 shrink-0 border-[3px] border-ink" />
-        <div className="min-w-0">
-          <h2 className="text-lg">{t('invite')}</h2>
-          <p className="text-sm font-semibold text-ink/60">{t('invite_hint', { code: room.code })}</p>
-          <div className="title-pop mt-1 text-4xl tracking-[0.25em] !text-coral">{room.code}</div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button className="btn-primary btn-small" onClick={() => void copy()}>{copied ? t('copied') : t('copy_link')}</button>
-            <a className="btn-primary btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer">📺 {t('open_tv_screen')}</a>
+      <BookPage seed={3}>
+        <div className="-mx-2 -mt-1 mb-2 grid h-16 place-items-center bg-contain bg-center bg-no-repeat" style={{ backgroundImage: 'url(/art/book/ribbon.webp)' }}>
+          <span className="-mt-1 max-w-[62%] truncate font-display text-2xl text-white [text-shadow:0_2px_0_rgba(150,40,30,.35)]">{gt ? gt('name') : t('app_name')}</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="shrink-0 rounded-lg bg-white p-1.5 shadow-hard"><Qr text={joinUrl(room.code)} className="h-28 w-28 !rounded" /></div>
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold">{t('room_code')}</div>
+            <div className="font-display text-5xl leading-none tracking-[0.18em] text-ink">{room.code}</div>
+            <p className="mt-1 text-xs font-semibold text-ink/70">{t('invite_hint', { code: room.code })}</p>
           </div>
         </div>
-      </section>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button className="btn-primary btn-small" onClick={() => void copy()}>{copied ? t('copied') : t('copy_link')}</button>
+          <a className="btn-ghost btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer">📺 {t('open_tv_screen')}</a>
+        </div>
+      </BookPage>
 
-      <section className="card">
-        <h2 className="mb-3 text-xl">{t('players')} ({room.players.length})</h2>
-        <ul className="space-y-1.5">
-          {room.players.map(p => (
-            <PlayerRow key={p.id} player={p} room={room} seats={seats} isAdmin={isAdmin} check={check} />
-          ))}
-        </ul>
-        <form className="mt-3" onSubmit={e => void addLocal(e)}>
-          <label className="label">{t('add_local')}</label>
-          <div className="flex gap-2">
-            <input className="input py-2 text-base" value={localName} maxLength={20} placeholder={t('name_placeholder')} onChange={e => setLocalName(e.target.value)} />
-            <button className="btn-ghost shrink-0" disabled={!localName.trim()}>{t('add')}</button>
-          </div>
-          <p className="mt-1 text-xs text-ink/40">{t('add_local_hint')}</p>
-        </form>
-      </section>
+      <BookPage seed={9} tilt="rotate-[0.5deg]">
+        <div className="relative -mx-1 overflow-hidden rounded-sm bg-cover bg-center pb-3 pt-2" style={{ backgroundImage: 'url(/art/book/scene.webp)', clipPath: torn(5, 40, 1.2, 2) }}>
+          <div className="paper-tag mx-auto mb-14 w-fit px-4 py-1 font-display text-lg">{t('tv_who_plays')} · {room.players.length}</div>
+          <ul className="flex flex-wrap justify-center gap-x-2 gap-y-3 px-2">
+            {room.players.map((p, i) => (
+              <li key={p.id} className="flex w-[4.6rem] animate-pop flex-col items-center gap-1">
+                <span className={p.online ? 'animate-bob' : ''} style={{ animationDelay: `${-(i * 0.7) % 2.6}s` }}>
+                  <span className="block rounded-full shadow-[0_0_0_3px_#fff,0_4px_6px_rgba(40,20,30,.45)]"><Avatar name={p.name} avatar={p.avatar} size={52} dim={!p.online} /></span>
+                </span>
+                <span className="paper-tag line-clamp-2 max-w-[110%] px-1.5 [overflow-wrap:normal] py-0.5 text-center text-xs font-black leading-tight">
+                  {room.admins.includes(p.id) && <Crown className="mr-0.5 inline h-2.5 w-3 align-[-1px]" />}{p.name}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <details className="group mt-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-display text-lg">
+            {t('players')} ({room.players.length})<span className="text-sm text-ink/50 group-open:rotate-180">▾</span>
+          </summary>
+          <ul className="mt-2 space-y-1.5">
+            {room.players.map(p => (
+              <PlayerRow key={p.id} player={p} room={room} seats={seats} isAdmin={isAdmin} check={check} />
+            ))}
+          </ul>
+          <form className="mt-3" onSubmit={e => void addLocal(e)}>
+            <label className="label">{t('add_local')}</label>
+            <div className="flex gap-2">
+              <input className="input py-2 text-base" value={localName} maxLength={20} placeholder={t('name_placeholder')} onChange={e => setLocalName(e.target.value)} />
+              <button className="btn-ghost shrink-0" disabled={!localName.trim()}>{t('add')}</button>
+            </div>
+            <p className="mt-1 text-xs text-ink/50">{t('add_local_hint')}</p>
+          </form>
+        </details>
+      </BookPage>
 
-      <section className="card">
+      <BookPage seed={14} tilt="-rotate-[0.4deg]">
         <h2 className="mb-3 text-xl">{isAdmin ? t('choose_game') : t('game')}</h2>
         {isAdmin ? (
-          <div className="grid gap-2">
-            {clientGames.map(g => (
-              <button
-                key={g.id}
-                onClick={() => void roomClient.selectGame(g.id).then(check)}
-                className={`flex items-center gap-3 rounded-2xl border-[3px] border-ink p-3 text-left shadow-hard-sm transition active:translate-y-[2px] active:shadow-none ${g.id === room.gameId ? '-rotate-1 bg-accent text-ink' : 'bg-night-700 hover:bg-night-600'}`}
-              >
-                <GameIcon id={g.id} size={52} />
-                <span>
-                  <span className="block font-display text-lg tracking-wide">{gameT(g.id)('name')}</span>
-                  <span className={`block text-sm font-semibold ${g.id === room.gameId ? 'text-ink/70' : 'text-ink/60'}`}>{gameT(g.id)('tagline')}</span>
-                </span>
-              </button>
-            ))}
+          <div className="grid gap-2.5">
+            {clientGames.map((g, i) => {
+              const sel = g.id === room.gameId;
+              return (
+                <button
+                  key={g.id}
+                  onClick={() => void roomClient.selectGame(g.id).then(check)}
+                  className={`flex items-center gap-3 p-3 text-left transition active:translate-y-[2px] ${sel ? '-rotate-1 scale-[1.02] text-white' : 'bg-white text-ink'}`}
+                  style={{ clipPath: torn(20 + i, 30, 1.2, 3), background: sel ? ['#ff8a7a', '#5fc4b0', '#f5b520', '#8fb8ff'][i % 4] : undefined, filter: 'drop-shadow(0 2px 2px rgba(80,60,40,.3))' }}
+                >
+                  <GameIcon id={g.id} size={52} />
+                  <span>
+                    <span className="block font-display text-lg tracking-wide">{gameT(g.id)('name')}</span>
+                    <span className={`block text-sm font-semibold ${sel ? 'text-white/90' : 'text-ink/65'}`}>{gameT(g.id)('tagline')}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         ) : gt ? (
           <div className="flex items-center gap-3">
             <GameIcon id={room.gameId!} size={48} />
             <span>
               <span className="block font-bold">{gt('name')}</span>
-              <span className="block text-sm text-ink/60">{gt('tagline')}</span>
+              <span className="block text-sm text-ink/65">{gt('tagline')}</span>
             </span>
           </div>
         ) : (
-          <p className="text-ink/60">{t('admin_choosing')}</p>
+          <p className="text-ink/65">{t('admin_choosing')}</p>
         )}
 
         {game && gt && (game.Settings || game.SettingsSummary) && (
-          <div className="mt-4 flex items-center gap-3 border-t border-night-600 pt-4">
-            <div className="min-w-0 flex-1 text-sm text-ink/70">
+          <div className="mt-4 flex items-center gap-3 border-t border-dashed border-ink/20 pt-4">
+            <div className="min-w-0 flex-1 text-sm text-ink/75">
               {game.SettingsSummary && (
                 <Suspense fallback={null}>
                   <game.SettingsSummary config={room.config} t={gt} lang={lang} />
@@ -190,15 +226,14 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
             )}
           </div>
         )}
-      </section>
+      </BookPage>
 
       {listing?.teams && <Teams room={room} seats={seats} check={check} />}
 
-      {isAdmin && tooFew && <p className="text-center text-sm text-ink/60">{t('too_few_players', { min: listing!.minPlayers })}</p>}
-      {isAdmin && error && <div className="rounded-xl bg-coral/20 px-4 py-3 text-coral">{error}</div>}
+      {isAdmin && tooFew && <p className="text-center text-sm font-bold text-white/80">{t('too_few_players', { min: listing!.minPlayers })}</p>}
       {isAdmin ? (
         <button
-          className="btn-primary py-4 text-lg"
+          className="ribbon-btn"
           disabled={!room.gameId || starting || tooFew}
           onClick={() => {
             setStarting(true);
@@ -206,13 +241,35 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
           }}
         >
           {starting
-            ? <><span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-night-950/30 border-t-night-950" aria-hidden="true" /> {t('starting')}</>
+            ? <><span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> {t('starting')}</>
             : <>▶ {room.gameId ? t('start') : t('choose_game_first')}</>}
         </button>
       ) : room.gameId ? (
-        <p className="text-center text-ink/60">{t('waiting_for_admin')}</p>
+        <p className="rounded-full bg-[#5b4a72] px-4 py-3 text-center font-bold text-white">{t('waiting_for_admin')}</p>
       ) : null}
     </div>
+  );
+}
+
+/** The lobby is an open book on a dark table, like the TV: darkens the page while mounted */
+function DarkTable() {
+  useEffect(() => {
+    document.body.classList.add('book-table');
+    return () => document.body.classList.remove('book-table');
+  }, []);
+  return null;
+}
+
+/** A torn book page with coloured paper layers peeking out underneath */
+function BookPage({ seed, tilt = '', children }: { seed: number; tilt?: string; children: ReactNode }) {
+  return (
+    <section className={`relative ${tilt}`}>
+      <div className="absolute inset-0 translate-x-1.5 translate-y-1 rotate-[1.2deg] bg-coral" style={{ clipPath: torn(seed + 1, 40, 1.5, 2.5) }} aria-hidden />
+      <div className="absolute inset-0 -translate-x-1 translate-y-1.5 -rotate-[1deg] bg-accent" style={{ clipPath: torn(seed + 2, 40, 1.5, 2.5) }} aria-hidden />
+      <div className="paper-drop-sm relative">
+        <div className="paper-sheet px-5 pb-6 pt-5" style={{ clipPath: torn(seed, 40, 1.2, 1.6) }}>{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -422,7 +479,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
             <button
               key={s.id}
               onClick={() => { setActiveId(s.id); setCover(null); }}
-              className={`btn-small btn ${s.id === seat.id ? 'bg-accent text-night-950' : 'bg-night-700'}`}
+              className={`btn-small btn ${s.id === seat.id ? 'bg-accent text-ink' : 'bg-night-700'}`}
             >
               {s.name}{s.view?.needsAction && ' •'}
             </button>

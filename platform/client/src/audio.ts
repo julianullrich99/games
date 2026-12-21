@@ -98,10 +98,20 @@ export function createGameAudio(log: (area: string, message: string) => void): P
       if (playTimer) clearTimeout(playTimer);
       element.src = url;
       element.load();
+      const plannedAt = Date.now() + Math.max(0, delayMs);
       playTimer = setTimeout(() => {
         playTimer = null;
         try { element.currentTime = offsetS; } catch { /* not seekable yet */ }
-        element.play().catch(err => log('audio', `play failed: ${(err as Error).name}: ${(err as Error).message}`));
+        element.play().then(() => {
+          // Diagnostics only: how late this device started against the synced start
+          const late = Date.now() - plannedAt;
+          if (late > 300) log('audio', `playing ${late}ms after the planned start${muted ? ' (this device is muted)' : ''}`);
+        }).catch(err => {
+          const name = (err as Error).name;
+          if (name === 'NotAllowedError') log('audio', 'BLOCKED by the browser (autoplay) — waiting for a tap');
+          else if (name === 'AbortError') return; // replaced by the next play
+          else log('audio', `UNAVAILABLE (${element.error ? `media error ${element.error.code}` : `${name}: ${(err as Error).message}`})`);
+        });
       }, Math.max(0, delayMs));
     },
     stop() {

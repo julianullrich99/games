@@ -47,7 +47,7 @@ export function Results({ view, t, lang, big = false }: { view: EstimateView; t:
           <span className={`w-36 text-right text-sm text-ink/50 ${big ? 'text-xl' : ''}`}>
             {r.diff === 0 ? t('exact') : r.diff !== null ? t('off_by', { diff: fmt(r.diff, lang) }) : ''}
           </span>
-          <span className={`w-12 text-right font-black ${r.points > 0 ? 'text-mint' : 'text-ink/30'}`}>+{r.points}</span>
+          <span className={`w-12 text-right font-black ${r.points > 0 ? 'text-leaf' : 'text-ink/30'}`}>+{r.points}</span>
         </li>
       ))}
     </ol>
@@ -76,7 +76,7 @@ export function Answered({ view, big = false }: { view: EstimateView; big?: bool
       {view.players.map(p => {
         const done = view.answered.includes(p.id);
         return (
-          <span key={p.id} className={`rounded-lg px-3 py-1 ${big ? 'text-3xl' : 'text-sm'} ${done ? 'bg-mint/20 text-mint' : 'bg-night-700 text-ink/50'}`}>
+          <span key={p.id} className={`rounded-lg px-3 py-1 ${big ? 'text-3xl' : 'text-sm'} ${done ? 'bg-mint/25 text-leaf' : 'bg-night-700 text-ink/50'}`}>
             {done ? '✓ ' : ''}{p.name}
           </span>
         );

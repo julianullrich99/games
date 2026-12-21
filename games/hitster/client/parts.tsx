@@ -574,9 +574,9 @@ function Awards({ view, players, t, big }: { view: HitsterView; players: PlayerI
   if (sharp && !coop) awards.push({ key: 'sharp', label: t('award_accuracy'), e: sharp, value: `${Math.round((sharp.stats.kept / sharp.stats.turns) * 100)} %` });
   if (awards.length === 0) return null;
   return (
-    <div className={`grid w-full gap-2 ${big ? 'max-w-4xl grid-cols-4' : 'max-w-sm grid-cols-2'}`}>
+    <div className={`flex w-full flex-wrap justify-center gap-2 ${big ? 'max-w-4xl' : 'max-w-sm'}`}>
       {awards.map((a, i) => (
-        <div key={a.key} className="hx-fade-in flex flex-col items-center gap-1 rounded-2xl px-2 py-3 hx-surface-2" style={{ animationDelay: `${0.8 + i * 0.15}s` }}>
+        <div key={a.key} className={`hx-fade-in flex flex-col items-center gap-1 rounded-2xl px-2 py-3 hx-surface-2 ${big ? 'w-[calc(25%-6px)]' : 'w-[calc(50%-4px)]'}`} style={{ animationDelay: `${0.8 + i * 0.15}s` }}>
           <span className="text-[11px] font-semibold uppercase tracking-wider hx-amber">{a.label}</span>
           {a.e.id === COOP
             ? <span className="text-sm font-semibold">{t('mode_cooperative')}</span>

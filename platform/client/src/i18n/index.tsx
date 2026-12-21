@@ -86,7 +86,7 @@ export function LanguageSwitcher() {
         <button
           key={l}
           onClick={() => setLang(l)}
-          className={`px-2 py-1 uppercase ${l === lang ? 'bg-accent text-night-950' : 'text-ink/60'}`}
+          className={`px-2 py-1 uppercase ${l === lang ? 'bg-accent text-ink' : 'text-ink/60'}`}
         >
           {l}
         </button>

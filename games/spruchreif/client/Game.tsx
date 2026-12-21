@@ -377,14 +377,14 @@ function SoundRow({ sound, t, voice }: { sound: ShowSound; t: Props['t']; voice:
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-3 px-1 text-sm sr-muted">
         <span className="w-16">{t('sfx_volume')}</span>
-        <input type="range" min={0} max={1} step={0.05} value={v} className="flex-1 accent-[#f6c445]"
+        <input type="range" min={0} max={1} step={0.05} value={v} className="flex-1 accent-[#ff8a7a]"
           onChange={e => { const n = Number(e.target.value); setV(n); sound.setEffectsVolume(n); }}
           onPointerUp={() => sound.ui('vote')} />
       </label>
       {voice && (
         <label className="flex items-center gap-3 px-1 text-sm sr-muted">
           <span className="w-16">{t('voice_volume')}</span>
-          <input type="range" min={0} max={1} step={0.05} value={vv} className="flex-1 accent-[#f6c445]"
+          <input type="range" min={0} max={1} step={0.05} value={vv} className="flex-1 accent-[#ff8a7a]"
             onChange={e => { const n = Number(e.target.value); setVv(n); sound.setVoiceLevel(n); }} />
         </label>
       )}

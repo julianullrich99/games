@@ -101,16 +101,20 @@ export function Timer({ view, now, big = false, t }: { view: SpruchView; now: nu
   return (
     <div className={`flex items-center gap-3 ${big ? 'w-80' : 'w-full'}`}>
       <div className="sr-bar-track flex-1"><div className={`sr-bar-fill ${urgent ? 'urgent' : ''}`} style={{ width: `${frac * 100}%` }} /></div>
-      <span className={`sr-display tabular-nums ${big ? 'text-4xl' : 'text-xl'} ${urgent ? '' : 'sr-mustard'}`} style={urgent ? { color: 'var(--red)' } : undefined}>{s}</span>
+      <span className={`sr-display tabular-nums ${big ? 'text-4xl' : 'text-xl'} ${urgent ? '' : 'sr-mustard'}`} style={urgent ? { color: '#c0392b' } : undefined}>{s}</span>
     </div>
   );
 }
+
+/** How tight the TV has to pack lists: 0 roomy, 1 tight (9–12), 2 very tight (13+) */
+function density(n: number) { return n > 12 ? 2 : n > 8 ? 1 : 0; }
 
 /** Who is done in this phase (no content) */
 export function DoneChips({ view, players, t, big = false }: { view: SpruchView; players: PlayerInfo[]; t: TFunction; big?: boolean }) {
   if (view.expected.length === 0) return null;
   const done = new Set(view.done);
   const n = view.expected.filter(id => done.has(id)).length;
+  const tight = big && view.expected.length > 12;
   return (
     <div className="flex flex-col gap-2">
       <span className={`sr-muted ${big ? 'text-xl' : 'text-sm'}`}>{t('done_count', { n, total: view.expected.length })}</span>
@@ -119,9 +123,9 @@ export function DoneChips({ view, players, t, big = false }: { view: SpruchView;
           const ok = done.has(id);
           const p = view.players.find(x => x.id === id);
           return (
-            <span key={id} className={`sr-chip ${big ? 'px-4 py-2 text-xl' : ''}`}
-              style={{ background: ok ? 'rgba(127,214,194,0.35)' : 'var(--surface-2)', color: ok ? 'var(--teal)' : 'var(--muted)', opacity: p?.offline ? 0.5 : 1 }}>
-              <Avatar name={p?.name ?? '?'} avatar={players.find(x => x.id === id)?.avatar} size={big ? 28 : 20} />
+            <span key={id} className={`sr-chip ${big ? (tight ? 'px-3 py-1 text-lg' : 'px-4 py-2 text-xl') : ''}`}
+              style={{ background: ok ? 'rgba(127,214,194,0.35)' : 'var(--surface-2)', color: ok ? '#158a76' : 'var(--muted)', opacity: p?.offline ? 0.5 : 1 }}>
+              <Avatar name={p?.name ?? '?'} avatar={players.find(x => x.id === id)?.avatar} size={big ? (tight ? 24 : 28) : 20} />
               {p?.name}{ok ? ' ✓' : ''}
             </span>
           );
@@ -133,21 +137,22 @@ export function DoneChips({ view, players, t, big = false }: { view: SpruchView;
 
 export function Points({ n }: { n: number }) {
   if (!n) return <span className="sr-muted tabular-nums">0</span>;
-  return <span className="sr-display tabular-nums" style={{ color: n > 0 ? 'var(--teal)' : 'var(--red)' }}>{n > 0 ? `+${n}` : n}</span>;
+  return <span className="sr-display tabular-nums" style={{ color: n > 0 ? '#158a76' : '#c0392b' }}>{n > 0 ? `+${n}` : n}</span>;
 }
 
 export function Scoreboard({ view, players, t, big = false, delta }: { view: SpruchView; players: PlayerInfo[]; t: TFunction; big?: boolean; delta?: Record<string, number> | null }) {
   const sorted = [...view.players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0));
+  const k = big ? density(sorted.length) : 0;
   return (
     <div className="flex flex-col gap-2">
       <span className={`sr-muted ${big ? 'text-xl' : 'text-sm'}`}>{t('standings')}</span>
-      <div className={`grid gap-2 ${big ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      <div className={`grid gap-2 ${big ? ['grid-cols-3', 'grid-cols-4', 'grid-cols-5'][k] : 'grid-cols-2'}`}>
         {sorted.map(p => (
-          <div key={p.id} className="sr-card-2 flex items-center justify-between gap-2 px-3 py-2" style={{ opacity: p.away ? 0.5 : 1 }}>
-            <Who view={view} players={players} id={p.id} size={big ? 32 : 22} me={p.id === view.me} />
+          <div key={p.id} className={`sr-card-2 flex min-w-0 items-center justify-between gap-2 px-3 ${k ? 'py-1' : 'py-2'}`} style={{ opacity: p.away ? 0.5 : 1 }}>
+            <span className="min-w-0 truncate"><Who view={view} players={players} id={p.id} size={big ? [32, 28, 24][k] : 22} me={p.id === view.me} /></span>
             <span className="flex items-center gap-2">
               {delta?.[p.id] ? <span className={big ? 'text-xl' : 'text-xs'}><Points n={delta[p.id]} /></span> : null}
-              <span className={`sr-display tabular-nums ${big ? 'text-2xl' : ''}`}>{view.scores[p.id] ?? 0}</span>
+              <span className={`sr-display tabular-nums ${big ? (k ? 'text-xl' : 'text-2xl') : ''}`}>{view.scores[p.id] ?? 0}</span>
             </span>
           </div>
         ))}
@@ -307,18 +312,19 @@ function DuelStage({ view, d, players, t, big }: { view: SpruchView; d: DuelView
     );
   }
   if (d.all) {
+    const many = d.all.length;
     return (
       <div className="flex flex-col gap-4">
         <h2 className={`sr-display text-center sr-mustard ${big ? 'text-5xl' : 'text-3xl'}`}>{t('authors_title')}</h2>
-        <div className={`grid gap-3 ${big ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-3 ${big ? ['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][density(many * 2)] : 'grid-cols-1'}`}>
           {d.all.map((x, i) => (
-            <div key={x.duelId} className="sr-card sr-rise flex flex-col gap-2 px-4 py-3" style={{ animationDelay: `${i * 0.25}s` }}>
-              <span className={`sr-muted ${big ? 'text-lg' : 'text-sm'}`}>{x.text}</span>
+            <div key={x.duelId} className={`sr-card sr-rise flex flex-col px-4 ${big && many > 4 ? 'gap-1 py-2' : 'gap-2 py-3'}`} style={{ animationDelay: `${i * 0.25}s` }}>
+              <span className={`sr-muted ${big && many <= 4 ? 'text-lg' : 'text-sm'}`}>{x.text}</span>
               {(['a', 'b'] as const).map(side => {
                 const a = x[side];
                 return (
                   <div key={side} className="flex items-center justify-between gap-3">
-                    <span className={`min-w-0 flex-1 ${big ? 'text-xl' : ''}`}>
+                    <span className={`min-w-0 flex-1 ${big ? (many > 4 ? 'text-base' : 'text-xl') : ''}`}>
                       {a.hidden ? <em className="sr-muted">{t('hidden')}</em> : a.text ?? <em className="sr-muted">{t('no_answer')}</em>}
                     </span>
                     {a.author && <Who view={view} players={players} id={a.author} size={big ? 26 : 20} me={a.author === view.me} />}
@@ -343,26 +349,27 @@ function BluffStage({ view, d, players, t, big }: { view: SpruchView; d: BluffVi
   const shown = d.options.filter(o => o.truth !== null);
   // Reveal order: shown ones in the order they came, the rest after
   const list = reveal ? [...shown, ...d.options.filter(o => o.truth === null)] : d.options;
+  const k = big ? density(list.length) : 0;
   return (
     <div className="flex flex-col gap-4">
       <PromptCard big={big} compact>{question}</PromptCard>
-      <div className={`grid gap-3 ${big ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid ${k ? 'gap-2' : 'gap-3'} ${big ? (k === 2 ? 'grid-cols-3' : 'grid-cols-2') : 'grid-cols-1'}`}>
         {list.map((o, i) => {
           const open = o.truth !== null;
           const isLast = reveal && open && i === shown.length - 1 && view.phase === 'reveal';
           return (
-            <div key={o.id} className={`sr-card flex flex-col gap-1 px-4 py-3 ${isLast ? 'sr-pop' : ''}`}
+            <div key={o.id} className={`sr-card flex flex-col gap-1 px-4 ${k ? 'py-2' : 'py-3'} ${isLast ? 'sr-pop' : ''}`}
               style={{
                 opacity: reveal && !open ? 0.45 : 1,
                 boxShadow: open && o.truth ? 'inset 0 0 0 3px var(--teal)' : isLast ? 'inset 0 0 0 3px var(--mustard)' : undefined,
               }}>
               <div className="flex items-center justify-between gap-2">
-                <span className={`font-bold ${big ? 'text-3xl' : 'text-lg'}`}>{o.hidden ? <em className="sr-muted">{t('hidden')}</em> : o.text}</span>
+                <span className={`font-bold ${big ? ['text-3xl', 'text-2xl', 'text-xl'][k] : 'text-lg'}`}>{o.hidden ? <em className="sr-muted">{t('hidden')}</em> : o.text}</span>
                 {open && o.truth && <span className="sr-chip" style={{ background: 'var(--teal)', color: '#3b2b4f' }}>{t('truth')}</span>}
                 {open && o.decoy && <span className="sr-chip sr-muted">{t('decoy')}</span>}
               </div>
               {open && (
-                <div className={`flex flex-wrap gap-x-4 gap-y-1 sr-muted ${big ? 'text-lg' : 'text-sm'}`}>
+                <div className={`flex flex-wrap gap-x-4 gap-y-1 sr-muted ${big && !k ? 'text-lg' : 'text-sm'}`}>
                   <span>{t('chose', { names: names(view, o.voters ?? [], t) })}</span>
                   {!o.truth && !o.decoy && o.authors && <span className="sr-orange">{t('written_by', { names: names(view, o.authors, t) })}</span>}
                   {!!o.laughs && <span>{t('laughs', { n: o.laughs })}</span>}
@@ -385,20 +392,21 @@ function MostLikelyStage({ view, d, players, t, big, now }: { view: SpruchView; 
   // Reveal one bar after the other over the reveal phase
   const elapsed = view.phase === 'reveal' && view.deadline && view.phaseMs ? Math.max(0, now - (view.deadline - view.phaseMs)) : Infinity;
   const per = view.phaseMs ? (view.phaseMs * 0.8) / rows.length : 0;
+  const k = big ? density(rows.length) : 0;
   return (
     <div className="flex flex-col gap-4">
       <div className={`sr-display text-center ${big ? 'text-4xl' : 'text-2xl'}`}>{q}</div>
-      <div className="flex flex-col gap-2">
+      <div className={k ? 'grid grid-flow-col grid-cols-2 gap-x-10 gap-y-1' : 'flex flex-col gap-2'} style={k ? { gridTemplateRows: `repeat(${Math.ceil(rows.length / 2)}, auto)` } : undefined}>
         {rows.map((r, i) => {
           const visible = elapsed >= i * per;
           const lead = d.leaders?.includes(r.id) && visible;
           return (
             <div key={r.id} className="flex items-center gap-3" style={{ opacity: visible ? 1 : 0.15, transition: 'opacity 0.3s' }}>
-              <span className={big ? 'w-56' : 'w-32'}><Who view={view} players={players} id={r.id} size={big ? 32 : 22} me={r.id === view.me} /></span>
-              <div className="sr-bar-track flex-1" style={{ height: big ? 22 : 12 }}>
+              <span className={`min-w-0 truncate ${big ? (k ? 'w-48' : 'w-56') : 'w-32'}`}><Who view={view} players={players} id={r.id} size={big ? (k ? 26 : 32) : 22} me={r.id === view.me} /></span>
+              <div className="sr-bar-track flex-1" style={{ height: big ? (k ? 16 : 22) : 12 }}>
                 {visible && <div className="sr-bar-fill sr-grow" style={{ width: `${(r.n / max) * 100}%`, background: lead ? 'var(--orange)' : undefined }} />}
               </div>
-              <span className={`sr-display w-10 text-right tabular-nums ${big ? 'text-3xl' : 'text-lg'}`}>{visible ? r.n : ''}</span>
+              <span className={`sr-display w-10 text-right tabular-nums ${big ? (k ? 'text-2xl' : 'text-3xl') : 'text-lg'}`}>{visible ? r.n : ''}</span>
             </div>
           );
         })}
@@ -455,29 +463,30 @@ export function EndScreen({ view, players, t, big = false }: { view: SpruchView;
   }, [view.players, view.stats, t]);
   const top = ranked[0];
   const colors = ['var(--mustard)', '#d9d9d9', '#d98a4e'];
+  const k = big ? density(ranked.length) : 0;
   return (
     <div className="flex flex-col gap-5">
-      <div className={`sr-stage flex flex-col items-center gap-2 px-6 text-center ${big ? 'py-8' : 'py-8'}`}>
+      <div className={`sr-stage flex flex-col items-center gap-2 px-6 text-center ${k ? 'py-4' : 'py-8'}`}>
         <span className={`sr-muted ${big ? 'text-2xl' : ''}`}>{t('final')}</span>
-        {top && <h2 className={`sr-display sr-pop sr-mustard ${big ? 'text-7xl' : 'text-4xl'}`}>{t('wins', { name: top.name })}</h2>}
+        {top && <h2 className={`sr-display sr-pop sr-mustard ${big ? (k ? 'text-5xl' : 'text-7xl') : 'text-4xl'}`}>{t('wins', { name: top.name })}</h2>}
         <div className="sr-stripes mt-2 w-40" />
       </div>
-      <ol className={big ? 'grid grid-cols-2 gap-3' : 'flex flex-col gap-2'}>
+      <ol className={big ? `grid gap-3 ${['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][k]}` : 'flex flex-col gap-2'}>
         {ranked.map((p, i) => {
           const place = placeOf(p.id);
           return (
-            <li key={p.id} className="sr-card sr-rise flex items-start gap-3 px-4 py-3" style={{ animationDelay: `${(ranked.length - i) * 0.15}s`, boxShadow: place <= 3 ? `inset 0 0 0 3px ${colors[place - 1]}` : undefined }}>
-              <span className={`sr-display w-8 text-center ${big ? 'text-4xl' : 'text-2xl'}`} style={{ color: colors[place - 1] ?? 'var(--muted)' }}>{place}</span>
+            <li key={p.id} className={`sr-card sr-rise flex items-start gap-3 ${k ? 'px-3 py-2' : 'px-4 py-3'}`} style={{ animationDelay: `${(ranked.length - i) * 0.15}s`, boxShadow: place <= 3 ? `inset 0 0 0 3px ${colors[place - 1]}` : undefined }}>
+              <span className={`sr-display w-8 text-center ${big && !k ? 'text-4xl' : 'text-2xl'}`} style={{ color: ['#b06a00', '#6b7280', '#a0522d'][place - 1] ?? 'var(--muted)' }}>{place}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className={big ? 'text-2xl' : 'text-lg'}><Who view={view} players={players} id={p.id} size={big ? 40 : 28} me={p.id === view.me} /></span>
-                {(view.titles[p.id] ?? []).map((title, k) => <span key={k} className={`sr-mustard ${big ? 'text-lg' : 'text-xs'}`}>„{title}“</span>)}
+                <span className={`truncate ${big && !k ? 'text-2xl' : 'text-lg'}`}><Who view={view} players={players} id={p.id} size={big ? [40, 32, 28][k] : 28} me={p.id === view.me} /></span>
+                {(view.titles[p.id] ?? []).map((title, j) => <span key={j} className={`sr-mustard ${big && !k ? 'text-lg' : big ? 'text-sm' : 'text-xs'}`}>„{title}“</span>)}
                 {badges[p.id] && (
                   <span className="flex flex-wrap gap-1">
                     {badges[p.id].map(b => <span key={b} className="sr-chip" style={{ background: 'rgba(127,214,194,0.35)', color: '#158a76' }}>{b}</span>)}
                   </span>
                 )}
               </div>
-              <span className={`sr-display tabular-nums ${big ? 'text-4xl' : 'text-2xl'}`}>{view.scores[p.id] ?? 0}</span>
+              <span className={`sr-display tabular-nums ${big && !k ? 'text-4xl' : 'text-2xl'}`}>{view.scores[p.id] ?? 0}</span>
             </li>
           );
         })}

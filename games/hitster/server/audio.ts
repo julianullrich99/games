@@ -78,14 +78,45 @@ export function speaker(room: string): { deviceId: string; deviceName: string } 
   return { deviceId: a.deviceId, deviceName: a.deviceName ?? 'Spotify' };
 }
 
+/*
+ * Per room, every play and every pause takes the next sequence number, so a slow play request
+ * or playback check can tell that something newer came in meanwhile.
+ */
+const playbackSeq = new Map<string, { seq: number; last: 'play' | 'pause' }>();
+
+function bump(room: string, op: 'play' | 'pause'): number {
+  const seq = (playbackSeq.get(room)?.seq ?? 0) + 1;
+  playbackSeq.set(room, { seq, last: op });
+  return seq;
+}
+
+const current = (room: string) => playbackSeq.get(room)?.seq ?? 0;
+
 export async function play(room: string, deviceId: string, card: Card): Promise<void> {
-  log(room, 'spotify', `play "${card.title}" – ${card.artist} on ${get(room).deviceName ?? deviceId} …`);
-  await connect.play(room, deviceId, card.trackId);
+  const seq = bump(room, 'play');
+  const started = Date.now();
+  const device = get(room).deviceName ?? deviceId;
+  log(room, 'spotify', `play "${card.title}" – ${card.artist} on ${device} …`);
+  try {
+    await connect.play(room, deviceId, card.trackId);
+  } catch (err) {
+    // 404: the device is gone (e.g. the TV page was reloaded)
+    log(room, 'spotify', `play FAILED after ${Date.now() - started}ms on ${device}: ${err instanceof Error ? err.message : err}`);
+    throw err;
+  }
+  log(room, 'spotify', `play accepted after ${Date.now() - started}ms`);
+  const now = playbackSeq.get(room);
+  if (now && now.seq !== seq) {
+    log(room, 'spotify', 'play superseded by a newer audio change');
+    // A pause sent while this play was on its way may have reached Spotify first
+    if (now.last === 'pause') await pause(room).catch(() => {});
+  }
 }
 
 export async function pause(room: string): Promise<void> {
   const a = rooms.get(room);
   if (!a?.account) return;
+  bump(room, 'pause');
   log(room, 'spotify', `pause on ${a.deviceName ?? 'device'}`);
   await connect.pause(room, a.deviceId ?? undefined);
 }
@@ -103,8 +134,11 @@ function isSameSong(title: string, artists: string[], card: Card): boolean {
  */
 export async function verify(room: string, card: Card): Promise<Verdict> {
   let verdict: Verdict = 'unknown';
+  const seq = current(room);
   for (const [i, delay] of CHECK_DELAYS_MS.entries()) {
     await new Promise(r => setTimeout(r, delay));
+    // A newer play or pause: this check is moot (and Spotify requests are scarce)
+    if (current(room) !== seq) return 'unknown';
     let now: Awaited<ReturnType<typeof connect.nowPlaying>>;
     try {
       now = await connect.nowPlaying(room);
@@ -112,10 +146,13 @@ export async function verify(room: string, card: Card): Promise<Verdict> {
       log(room, 'spotify', `check ${i + 1}: could not read playback (${err instanceof Error ? err.message : err}) — leaving it`);
       return 'unknown';
     }
+    if (current(room) !== seq) return 'unknown';
     // The same song often has several ids (single, album, re-release)
     const isTurnSong = now.trackId === card.trackId || now.linkedFromId === card.trackId
       || (now.title !== null && isSameSong(now.title, now.artists, card));
-    const reported = now.trackId ? `"${now.title}" – ${now.artists.join(', ')} (${now.trackId})` : 'no track';
+    const reported = now.trackId
+      ? `"${now.title}" – ${now.artists.join(', ')} (${now.trackId}${now.linkedFromId ? `, from ${now.linkedFromId}` : ''})`
+      : 'no track';
     verdict = isTurnSong && now.isPlaying ? 'ok' : isTurnSong ? 'not_playing' : 'other';
     log(room, 'spotify', `check ${i + 1}/${CHECK_DELAYS_MS.length}: ${reported} ${now.isPlaying ? 'playing' : 'paused'} → ${verdict}`);
     if (verdict === 'ok') return verdict;
@@ -295,5 +332,6 @@ export function roomDeleted(room: string): void {
   const linked = !!rooms.get(room)?.account;
   const done = linked ? pause(room).catch(() => {}) : Promise.resolve();
   rooms.delete(room);
+  playbackSeq.delete(room);
   void done.finally(() => connect.unlink(room));
 }

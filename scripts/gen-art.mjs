@@ -74,13 +74,13 @@ const JOBS = [
     name: 'book/book',
     size: '1536x864',
     out: ['-resize', '1600x900^', '-gravity', 'center', '-extent', '1600x900', '-quality', '80'],
-    prompt: `${STYLE}. Top view of a big open storybook lying flat, filling almost the whole picture: two large blank cream pages with torn deckled edges, under them stacked torn paper layers in coral, peach, sunflower yellow and mint peeking out around the pages, a coral cloth cover. Around the book a pale warm cream paper background with a few small paper stars. Pages completely empty.`,
+    prompt: `${STYLE}. Top view of a big open storybook lying flat, filling almost the whole picture: two large blank cream pages with torn deckled edges, under them stacked torn paper layers in coral, peach, sunflower yellow and mint peeking out around the pages, a deep coral red cloth cover. Around the book a dark berry plum paper background with a soft warm spotlight on the book and a few small golden paper stars. Pages completely empty, strong contrast between the bright pages and the dark background.`,
   },
   {
     name: 'book/scene',
     size: '1024x768',
     out: ['-resize', '960x720^', '-gravity', 'center', '-extent', '960x720', '-quality', '80'],
-    prompt: `${STYLE}. A sunny paper village square in the morning: a pale blue sky with paper clouds, small colorful paper cottages and round paper trees in the background, a festive paper gate with bunting in the middle back, a big empty light cobblestone plaza filling the lower two thirds, no people.`,
+    prompt: `${STYLE}. Vivid saturated colors and strong contrast, warm golden afternoon sun. A paper village square: a deep blue sky with white paper clouds, colorful paper cottages with red and teal roofs and round green paper trees in the background, a festive paper gate with bunting in the middle back, a big empty warm sandstone cobblestone plaza filling the lower two thirds, no people.`,
   },
   {
     name: 'book/ribbon',
