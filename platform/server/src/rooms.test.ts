@@ -93,6 +93,16 @@ describe('RoomManager', () => {
     ok(await rooms.start(code, 'aaaaaaaa'));
   });
 
+  it('tells everyone while a game is starting', async () => {
+    const { rooms } = setup();
+    const { code } = lobby(rooms);
+    expect(rooms.info(code, 0)!.starting).toBe(false);
+    const started = rooms.start(code, 'aaaaaaaa');
+    expect(rooms.info(code, 0)!.starting).toBe(true);
+    ok(await started);
+    expect(rooms.info(code, 0)).toMatchObject({ starting: false, status: 'playing' });
+  });
+
   it('creates and joins; a namesake takes over a seat only after a minute offline', () => {
     const { rooms, advance } = setup();
     const { code } = lobby(rooms);

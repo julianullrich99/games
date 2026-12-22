@@ -27,6 +27,8 @@ export interface RoomInfo {
   observers: number;
   /** Background music volume of the room's TV screens (0–1), set by an admin */
   tvMusic: number;
+  /** An admin pressed start and the game is getting ready (e.g. loading a playlist) */
+  starting: boolean;
 }
 
 /** One line in the list of open rooms on the start page */

@@ -14,6 +14,7 @@ import { Teams } from './Teams';
 import { useGameListings } from '../useApi';
 import { MuteToggle } from './MuteToggle';
 import { AvatarPicker } from './AvatarPicker';
+import { StartingOverlay } from './StartingOverlay';
 import { MusicToggle } from './MusicToggle';
 import { setMusicAuto } from '../music';
 import { gameAudio } from '../services';
@@ -73,6 +74,7 @@ export function RoomScreen() {
       ) : (
         <Lobby room={room} seats={snap.seats} isAdmin={isAdmin} onOpenSettings={() => setSettingsOpen(true)} />
       )}
+      <StartingOverlay room={room} />
     </div>
   );
 }
@@ -95,8 +97,12 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
   const { t, gameT, lang } = useI18n();
   const [error, check] = useCheck();
   const [localName, setLocalName] = useState('');
-  const [starting, setStarting] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const starting = pressed || room.starting;
   const [copied, setCopied] = useState(false);
+  /** Own seat whose avatar picker is open (tap your picture in the lobby) */
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const pickSeat = room.players.find(p => p.id === pickFor && seats.some(s => s.id === p.id));
   const game = room.gameId ? clientGame(room.gameId) : undefined;
   const gt = room.gameId ? gameT(room.gameId) : null;
   const listing = useGameListings().find(g => g.id === room.gameId);
@@ -144,18 +150,41 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
         <div className="relative -mx-1 overflow-hidden rounded-sm bg-cover bg-center pb-3 pt-2" style={{ backgroundImage: 'url(/art/book/scene.webp)', clipPath: torn(5, 40, 1.2, 2) }}>
           <div className="paper-tag mx-auto mb-14 w-fit px-4 py-1 font-display text-lg">{t('tv_who_plays')} · {room.players.length}</div>
           <ul className="flex flex-wrap justify-center gap-x-2 gap-y-3 px-2">
-            {room.players.map((p, i) => (
-              <li key={p.id} className="flex w-[4.6rem] animate-pop flex-col items-center gap-1">
+            {room.players.map((p, i) => {
+              const own = seats.some(s => s.id === p.id);
+              const pic = (
                 <span className={p.online ? 'animate-bob' : ''} style={{ animationDelay: `${-(i * 0.7) % 2.6}s` }}>
-                  <span className="block rounded-full shadow-[0_0_0_3px_#fff,0_4px_6px_rgba(40,20,30,.45)]"><Avatar name={p.name} avatar={p.avatar} size={52} dim={!p.online} /></span>
+                  <span className={`relative block rounded-full ${own ? 'shadow-[0_0_0_3px_#ffd84a,0_4px_6px_rgba(40,20,30,.45)]' : 'shadow-[0_0_0_3px_#fff,0_4px_6px_rgba(40,20,30,.45)]'}`}>
+                    <Avatar name={p.name} avatar={p.avatar} size={52} dim={!p.online} />
+                    {own && <span aria-hidden className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-ink bg-[#ffd84a] text-[11px] leading-none">✏️</span>}
+                  </span>
                 </span>
-                <span className="paper-tag line-clamp-2 max-w-[110%] px-1.5 [overflow-wrap:normal] py-0.5 text-center text-xs font-black leading-tight">
-                  {room.admins.includes(p.id) && <Crown className="mr-0.5 inline h-2.5 w-3 align-[-1px]" />}{p.name}
-                </span>
-              </li>
-            ))}
+              );
+              return (
+                <li key={p.id} className="flex w-[4.6rem] animate-pop flex-col items-center gap-1">
+                  {own
+                    ? <button type="button" aria-label={t('pick_avatar')} aria-expanded={pickFor === p.id} onClick={() => setPickFor(f => f === p.id ? null : p.id)}>{pic}</button>
+                    : pic}
+                  <span className="paper-tag line-clamp-2 max-w-[110%] px-1.5 [overflow-wrap:normal] py-0.5 text-center text-xs font-black leading-tight">
+                    {room.admins.includes(p.id) && <Crown className="mr-0.5 inline h-2.5 w-3 align-[-1px]" />}{p.name}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
+          {!pickSeat && seats.length > 0 && (
+            <p className="paper-tag mx-auto mt-3 w-fit px-3 py-1 text-center text-xs font-bold">✏️ {t('avatar_hint')}</p>
+          )}
         </div>
+        {pickSeat && (
+          <div className="mt-3 animate-pop rounded-xl bg-white p-3 shadow-hard-sm">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="font-display text-lg">{t('pick_avatar')}{seats.length > 1 ? ` · ${pickSeat.name}` : ''}</span>
+              <button type="button" className="btn-ghost btn-small" onClick={() => setPickFor(null)}>✕</button>
+            </div>
+            <AvatarPicker label={t('pick_avatar')} value={pickSeat.avatar} onPick={a => void roomClient.setAvatar(pickSeat.id, a).then(r => { if (check(r)) setPickFor(null); })} />
+          </div>
+        )}
         <details className="group mt-3">
           <summary className="flex cursor-pointer list-none items-center justify-between font-display text-lg">
             {t('players')} ({room.players.length})<span className="text-sm text-ink/50 group-open:rotate-180">▾</span>
@@ -236,14 +265,18 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
           className="ribbon-btn"
           disabled={!room.gameId || starting || tooFew}
           onClick={() => {
-            setStarting(true);
-            void roomClient.start().then(res => { setStarting(false); check(res); });
+            setPressed(true);
+            void roomClient.start().then(res => { setPressed(false); check(res); });
           }}
         >
           {starting
             ? <><span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> {t('starting')}</>
             : <>▶ {room.gameId ? t('start') : t('choose_game_first')}</>}
         </button>
+      ) : room.starting ? (
+        <p className="flex items-center justify-center gap-2 rounded-full bg-[#5b4a72] px-4 py-3 text-center font-bold text-white">
+          <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> {t('game_starting')}
+        </p>
       ) : room.gameId ? (
         <p className="rounded-full bg-[#5b4a72] px-4 py-3 text-center font-bold text-white">{t('waiting_for_admin')}</p>
       ) : null}
@@ -519,3 +552,4 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
     </div>
   );
 }
+

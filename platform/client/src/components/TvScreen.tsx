@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Crown } from './Crown';
+import { StartingOverlay } from './StartingOverlay';
 import { GameIcon } from './GameIcon';
 import { Avatar, CutLetters, Host } from '@games/ui';
 import type { RoomInfo } from '@games/shared';
@@ -54,6 +55,7 @@ export function TvScreen({ code }: { code: string }) {
     return (
       <div className="relative h-full overflow-hidden bg-night-950">
         <TvLobby room={room} url={url} />
+        <StartingOverlay room={room} tv />
         <div className="absolute right-3 top-3 z-20 flex items-center gap-2 opacity-60 transition hover:opacity-100">
           <MusicToggle tv room={room} />
           <MuteToggle />

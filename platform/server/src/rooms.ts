@@ -466,6 +466,7 @@ export class RoomManager {
     if (seats.length > plugin.meta.maxPlayers) return fail('too_many_players', { max: plugin.meta.maxPlayers });
 
     this.starting.add(room.code);
+    this.out.changed(room.code);
     let seed = randomInt(0, 2 ** 32);
     const random = () => {
       const r = nextRandom(seed);
@@ -506,6 +507,7 @@ export class RoomManager {
       return fail('internal_error');
     } finally {
       this.starting.delete(room.code);
+      this.out.changed(room.code);
     }
   }
 
@@ -611,6 +613,7 @@ export class RoomManager {
       players: room.players.map(({ id, name, avatar, online, spectator }) => ({ id, name, avatar, online, spectator })),
       observers,
       tvMusic: room.tvMusic,
+      starting: this.starting.has(room.code),
     };
   }
 

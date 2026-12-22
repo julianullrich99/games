@@ -17,6 +17,7 @@ export const en: typeof de = {
   sound_on: 'Sound on (this device only)',
   starting: 'Getting the game ready …',
   game_starting: 'The game is starting …',
+  avatar_hint: 'Tap your picture to change your avatar',
   pick_avatar: 'Pick an avatar',
   invalid_avatar: 'No such avatar',
   invalid_value: 'Invalid value',

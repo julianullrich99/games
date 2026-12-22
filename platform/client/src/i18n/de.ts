@@ -15,6 +15,7 @@ export const de: Record<string, string> = {
   sound_on: 'Ton an (nur dieses Gerät)',
   starting: 'Spiel wird vorbereitet …',
   game_starting: 'Das Spiel wird gerade gestartet …',
+  avatar_hint: 'Tipp auf dein Bild, um deinen Avatar zu ändern',
   pick_avatar: 'Avatar wählen',
   invalid_avatar: 'Diesen Avatar gibt es nicht',
   invalid_value: 'Ungültiger Wert',
