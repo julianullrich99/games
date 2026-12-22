@@ -21,7 +21,8 @@ import type { GameAudio } from '@games/shared';
 export type TrackId = 'herd' | 'duel' | 'bluff' | 'finale' | 'reveal' | 'results';
 export type JingleId =
   | 'title' | 'round_intro' | 'all_in' | 'time_up' | 'reveal_whoosh' | 'reveal_hit' | 'truth' | 'fooled'
-  | 'herd_win' | 'herd_alone' | 'duel_win' | 'jackpot' | 'crown' | 'winner';
+  | 'herd_win' | 'herd_alone' | 'duel_win' | 'jackpot' | 'crown' | 'winner'
+  | 'count' | 'overtake' | 'lead' | 'vs';
 export type UiSound = 'submit' | 'vote' | 'tick' | 'tick_last' | 'laugh';
 
 const SFX_KEY = 'spruchreif_sfx_volume';
@@ -764,6 +765,22 @@ function playJingle(k: Kit, id: JingleId, t: number, out: AudioNode): number {
       play(MOTIF, 0, (n, at, dur) => k.brass([n, n + 12], at + 0.85, dur, out, 0.15));
       k.cymbal(t + 0.85 + 8 * d, out, 0.08);
       return 2;
+    case 'count':
+      for (let i = 0; i < 12; i++) k.vibes(72 + i, t + i * 0.09, out, 0.035, 0.18);
+      return 1.1;
+    case 'overtake':
+      k.whoosh(t, out);
+      k.vibes(77, t + 0.25, out, 0.06, 0.3);
+      k.vibes(84, t + 0.4, out, 0.06, 0.5);
+      return 0.7;
+    case 'lead':
+      play(MOTIF, 12, (n, at) => k.vibes(n, at, out, 0.08, 0.6), 0.7);
+      k.cymbal(t + 0.55, out, 0.04);
+      return 1;
+    case 'vs':
+      k.kick(t, out, 0.35);
+      k.cymbal(t, out, 0.04, true);
+      return 0.3;
     case 'winner':
       k.roll(t, 1, out, 0.12);
       play(MOTIF, 0, (n, at, dur) => k.brass([n, n - 5, n + 12], at + 1.05, dur, out, 0.18));

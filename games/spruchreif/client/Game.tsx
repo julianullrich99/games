@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { MAX_LEN, type BluffView, type DuelView, type SpruchAction } from '../shared/types';
 import {
   DoneChips,
@@ -13,6 +13,7 @@ import {
 } from './parts';
 import type { ShowSound } from './sound';
 import { ShowStage, useShowBody } from './show';
+import { LateProvider, useLateStart } from './sync';
 import { useShowAudio } from './useShowAudio';
 
 type Send = (action: SpruchAction) => Promise<string | null>;
@@ -24,6 +25,11 @@ export default function Game(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const phones = view.screenMode === 'phones';
   useShowBody(view);
+  const root = useRef<HTMLDivElement>(null);
+  const late = useLateStart(view, serverTime, root);
+  const show = (scene: ReactNode, className = '') => (
+    <LateProvider value={late}><div ref={root} className={`sr sr-phone sr-on-dark flex flex-col gap-4 ${className}`}>{scene}</div></LateProvider>
+  );
 
   // A fresh phase: old errors are gone
   useEffect(() => setError(null), [view.round, view.step, view.phase]);
@@ -40,11 +46,11 @@ export default function Game(props: Props) {
   };
 
   if (view.phase === 'over') {
-    return (
-      <div className="sr sr-on-dark flex flex-col gap-4">
+    return show(
+      <>
         <EndScreen view={view} players={players} t={t} />
         <Extras {...props} send={send} sound={sound} />
-      </div>
+      </>,
     );
   }
 
@@ -54,8 +60,8 @@ export default function Game(props: Props) {
   // Phones mode: while this player answers or votes, the panel already shows the question
   const actionCoversStage = showAction && me !== null && view.players.some(p => p.id === me) && ['input', 'vote', 'whoWroteIt'].includes(view.phase);
 
-  return (
-    <div className="sr sr-on-dark flex flex-col gap-4 pb-8">
+  return show(
+    <>
       <Timer view={view} now={now} t={t} />
 
       {view.paused && (
@@ -70,19 +76,20 @@ export default function Game(props: Props) {
       {actionCoversStage ? null : <ShowStage view={view} players={players} t={t} now={now} />}
 
       {['input', 'vote', 'whoWroteIt'].includes(view.phase) && <DoneChips view={view} players={players} t={t} />}
-      {(phones ? (view.phase === 'result' || view.phase === 'authors') : showScores(view)) && (
+      {/* Between questions; a round ends with the standings (or the finale) */}
+      {view.phase !== 'standings' && !lastOfRound(view) && (view.phase === 'authors' || (phones && view.phase === 'result')) && (
         <Scoreboard view={view} players={players} t={t} delta={lastPoints(view)} />
       )}
 
       <Extras {...props} send={send} sound={sound} />
-    </div>
+    </>,
+    'pb-8',
   );
 }
 
-/** Same moments as the TV: at the end of a round (duels: with the authors) */
-function showScores(view: Props['view']): boolean {
-  const duel = view.rounds[view.round]?.type === 'duel';
-  return (view.phase === 'result' && view.step === view.steps - 1 && !duel) || view.phase === 'authors';
+/** Nothing comes after this phase in this round */
+function lastOfRound(view: Props['view']): boolean {
+  return view.step >= view.steps - 1 && (view.phase === 'authors' || (view.phase === 'result' && view.rounds[view.round]?.type !== 'duel'));
 }
 
 /** Everything rarely needed, folded away: sound levels, and the host's controls */

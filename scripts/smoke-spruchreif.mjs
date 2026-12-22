@@ -84,11 +84,26 @@ async function playShow(game) {
   await until(() => phase() === 'roundIntro', 'round intro');
   const usedPrompts = [];
   let herdDone = 0;
+  let standings = 0;
+  let before = {};
 
   while (phase() !== 'over') {
     const v = tv.view;
     const d = v.data;
     const type = v.rounds[v.round]?.type;
+    if (v.phase === 'standings') {
+      // The scores before and after the round that just ended; skippable by the host
+      if (v.round !== standings) fail(`standings of round ${v.round} instead of ${standings}`);
+      if (d !== null || !v.phaseAt) fail('standings: no round data, but its start');
+      for (const c of players()) if ((v.before[c.id] ?? 0) !== (before[c.id] ?? 0)) fail(`standings: wrong old score of ${c.label}`);
+      before = { ...v.scores };
+      standings += 1;
+      if (v.round === v.rounds.length - 1) fail('standings after the last round');
+      bad(await ben.act({ type: 'host_next' }), 'not_admin', 'skip standings by non-admin');
+      await hostNext('standings');
+      if (phase() !== 'roundIntro') fail('a new round follows the standings');
+      continue;
+    }
     if (v.phase === 'roundIntro' || v.phase === 'intro' || v.phase === 'result' || v.phase === 'authors') {
       if (v.phase === 'result' && d?.kind === 'duel' && d.current && d.current.a.author !== null) fail('duel author shown before "who wrote it"');
       await hostNext(`${type} ${v.phase}`);
@@ -221,6 +236,7 @@ async function playShow(game) {
   }
 
   const v = tv.view;
+  if (standings !== v.rounds.length - 1) fail(`standings shown ${standings} times`);
   if (!tv.msg.result?.ranking?.length) fail('no result');
   if (!v.titles[cleo.id]?.length) fail('cleo should hold a title');
   log(`game ${game} over in ${((Date.now() - t0) / 1000).toFixed(1)}s:`, v.players.map(p => `${p.name}=${v.scores[p.id]}`).join(' '), '| titles cleo:', v.titles[cleo.id].length, '| badges', JSON.stringify(v.stats[anna.id]));
