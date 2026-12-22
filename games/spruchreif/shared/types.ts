@@ -69,6 +69,8 @@ export const MS = {
   away: 120_000,
   /** Shown before the first prompt of a round */
   roundIntro: 7000,
+  /** The points between two rounds: old scores, counting up, overtaking */
+  standings: 7000,
   /** herd: longest wait for the AI to group answers before the plain grouping is used */
   judging: 8000,
 } as const;
@@ -139,6 +141,8 @@ export type Phase =
   | 'result'
   | 'whoWroteIt'
   | 'authors'
+  /** Between two rounds: the points are counted (`round` is still the one that just ended) */
+  | 'standings'
   | 'over';
 
 export interface HerdGroup {
@@ -273,6 +277,12 @@ export interface SpruchState {
   talkUntil: number | null;
   /** The moderator's latest lines: a pool picks a line not said lately */
   recentLines?: string[];
+  /** Server time the running phase (or beat of it) started; missing in games from before */
+  phaseAt?: number;
+  /** The scores when the round began (for the standings); missing in games from before */
+  roundScores?: Record<PlayerId, number>;
+  /** roundIntro: when the moderator explains the round, and for how long */
+  explain?: { at: number; ms: number };
 }
 
 /** A spoken moderator line, ready to play */
@@ -413,6 +423,12 @@ export interface SpruchView {
   deadline: number | null;
   /** Full length of the running phase, for the countdown bar */
   phaseMs: number | null;
+  /** Server time the phase (or beat) started, for screens that open in the middle of it */
+  phaseAt: number | null;
+  /** standings: the scores before the round that just ended */
+  before: Record<PlayerId, number> | null;
+  /** roundIntro: the explanation is read out from `after` ms into the phase, for `ms` */
+  explain: { after: number; ms: number } | null;
   paused: SpruchState['paused'];
   /** Who has submitted in this phase (no content) */
   done: PlayerId[];

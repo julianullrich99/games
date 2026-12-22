@@ -237,6 +237,7 @@ function award(state: SpruchState, into: Record<PlayerId, number>, id: PlayerId,
 
 function setPhase(state: SpruchState, ctx: Ctx, phase: Phase, ms: number | null): SpruchState {
   state.phase = phase;
+  state.phaseAt = ctx.now;
   state.seq += 1;
   state.phaseMs = ms;
   ctx.cancel(TIMER);
@@ -392,6 +393,7 @@ function startRound(state: SpruchState, ctx: Ctx): SpruchState {
   state.step = 0;
   state.data = null;
   state.placeholderUsed = [];
+  state.roundScores = { ...state.scores };
   if (r.type === 'duel' && active(state).length < MIN_ACTIVE) {
     ctx.log('round', `duel skipped: ${active(state).length} active players`);
     state.round += 1;
@@ -401,10 +403,15 @@ function startRound(state: SpruchState, ctx: Ctx): SpruchState {
   setPhase(state, ctx, 'roundIntro', MS.roundIntro);
   // The phase lasts as long as the moderator talks: welcome, the round's name, how it works
   if (state.round === 0) sayOne(state, ctx, WELCOME);
-  else sayOne(state, ctx, state.round === state.rounds.length - 1 ? LAST_ROUND : ROUND_END);
+  // ("round over, a look at the points" was said over the standings)
+  else if (state.round === state.rounds.length - 1) sayOne(state, ctx, LAST_ROUND);
   sayOne(state, ctx, ROUND_ANNOUNCE[r.type]);
   const explained = state.rounds.slice(0, state.round).some(x => x.type === r.type);
+  // The screens show the steps one by one while they are read out (without a voice: over the phase)
+  const at = Math.max(ctx.now + 1500, state.talkUntil ?? 0);
   if (!explained) say(state, ctx, EXPLAIN[r.type]);
+  const spoken = Math.max(0, (state.talkUntil ?? 0) - at);
+  state.explain = { at, ms: explained ? 1200 : spoken || MS.roundIntro - 3000 };
   const boost = MULTIPLIER[String(r.multiplier)];
   if (boost) say(state, ctx, boost);
   return state;
@@ -449,8 +456,23 @@ function startStep(state: SpruchState, ctx: Ctx): SpruchState {
 }
 
 function nextStep(state: SpruchState, ctx: Ctx): SpruchState {
-  state.step += 1;
-  if (state.step < state.rounds[state.round].prompts) return startStep(state, ctx);
+  if (state.step + 1 < state.rounds[state.round].prompts) {
+    state.step += 1;
+    return startStep(state, ctx);
+  }
+  return endRound(state, ctx);
+}
+
+/** A round is over: the standings, unless it was the last one (the finale has its own) */
+function endRound(state: SpruchState, ctx: Ctx): SpruchState {
+  if (state.round + 1 >= state.rounds.length) return nextRound(state, ctx);
+  state.data = null;
+  setPhase(state, ctx, 'standings', MS.standings);
+  sayOne(state, ctx, ROUND_END);
+  return state;
+}
+
+function nextRound(state: SpruchState, ctx: Ctx): SpruchState {
   state.round += 1;
   return startRound(state, ctx);
 }
@@ -469,6 +491,7 @@ function finish(state: SpruchState, ctx: Ctx): SpruchState {
 function advance(state: SpruchState, ctx: Ctx): SpruchState {
   if (state.phase === 'over') return state;
   if (state.phase === 'roundIntro') return startStep(state, ctx);
+  if (state.phase === 'standings') return nextRound(state, ctx);
   const d = state.data;
   if (!d) return nextStep(state, ctx);
   if (state.phase === 'input') {
@@ -561,6 +584,7 @@ function revealHerd(state: SpruchState, d: HerdData, ctx: Ctx): SpruchState {
   // Runs on by itself: long enough for the groups to appear one by one (and for the moderator)
   const ms = Math.max(MS.herd.reveal + groups.length * 500, (state.talkUntil ?? 0) - ctx.now);
   state.seq += 1;
+  state.phaseAt = ctx.now;
   state.phaseMs = ms;
   if (state.paused) {
     state.paused.remaining = ms;

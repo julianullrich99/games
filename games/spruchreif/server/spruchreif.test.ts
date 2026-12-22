@@ -136,6 +136,9 @@ describe('spruchreif game', () => {
     expect(h.state.phase).toBe('result');
     expect(h.state.scores).toMatchObject({ anna: 100, ben: 100, cleo: 100, dana: 0 });
     h.tick();
+    // The standings: what everybody had before the round and has now
+    expect(viewFor(h.state, 'tv')).toMatchObject({ phase: 'standings', round: 0, before: { anna: 0, dana: 0 }, scores: { anna: 100, dana: 0 }, data: null });
+    h.tick();
 
     // duel: 4 players → 4 duels, everyone writes 2 answers
     h.tick().tick();
@@ -172,6 +175,8 @@ describe('spruchreif game', () => {
     expect(h.state.phase).toBe('authors');
     expect((viewFor(h.state, 'tv').data as DuelView).all?.[0].a.author).toBeTruthy();
     h.tick();
+    expect(h.state.phase).toBe('standings');
+    h.tick();
 
     // bluff
     h.tick().tick();
@@ -204,6 +209,8 @@ describe('spruchreif game', () => {
     expect(h.state.scores.anna - before.anna).toBe(750 + 750);
     expect(h.state.scores.ben - before.ben).toBe(750 + 750);
     expect(h.state.scores.cleo - before.cleo).toBe(75);
+    h.tick();
+    expect(h.state.phase).toBe('standings');
     h.tick();
 
     // most likely ×2
@@ -419,4 +426,86 @@ describe('moderator and AI', () => {
     }
   });
 
+});
+
+describe('standings between two rounds', () => {
+  afterEach(() => setServices({ ai: null, voice: null }));
+  const two = { rounds: [{ type: 'mostLikely' as const, prompts: 2, multiplier: 1 }, { type: 'mostLikely' as const, prompts: 1, multiplier: 1 }] };
+
+  /** Host skips until the phase comes up */
+  function until(h: ReturnType<typeof harness>, phase: string) {
+    for (let i = 0; i < 40 && h.state.phase !== phase; i++) h.act('anna', { type: 'host_next' });
+    expect(h.state.phase).toBe(phase);
+    return h;
+  }
+
+  it('comes once per round, not between questions and not after the last round', () => {
+    const h = harness(two);
+    const seen: string[] = [];
+    while (h.state.phase !== 'over') { seen.push(h.state.phase); h.tick(); }
+    expect(seen.filter(p => p === 'standings')).toHaveLength(1);
+    expect(seen.slice(0, seen.indexOf('standings')).filter(p => p === 'intro')).toHaveLength(2);
+    expect(seen.at(-1)).toBe('result');
+  });
+
+  it('runs on by itself and can be skipped by the host only', () => {
+    const h = until(harness(two), 'standings');
+    expect(h.timers.has('phase')).toBe(true);
+    expect(h.state.deadline! - h.state.phaseAt!).toBe(7000);
+    expect(() => h.act('ben', { type: 'host_next' })).toThrow(GameError);
+    h.act('anna', { type: 'host_next' });
+    expect(h.state).toMatchObject({ phase: 'roundIntro', round: 1, step: 0 });
+  });
+
+  it('survives players leaving, pausing for too few, and nobody has to act', () => {
+    const h = until(harness(two), 'standings');
+    expect(viewFor(h.state, 'anna')).toMatchObject({ expected: [], done: [] });
+    expect(plugin.needsAction!(h.state, 'anna')).toBe(false);
+    h.change('dana', 'left');
+    expect(h.state.phase).toBe('standings');
+    expect(viewFor(h.state, 'tv').players).toHaveLength(3);
+    h.change('cleo', 'left');
+    expect(h.state.paused?.reason).toBe('players');
+    expect(h.state.phase).toBe('standings');
+  });
+
+  it('Ronny closes the round over the standings and is not cut off', () => {
+    setServices({ ai: null, voice: { clip: text => ({ file: 'x.mp3', ms: 9000, text }) } });
+    const h = harness(two);
+    until(h, 'result').act('anna', { type: 'host_next' });
+    until(h, 'result');
+    const n = h.said.length;
+    h.act('anna', { type: 'host_next' });
+    expect(h.state.phase).toBe('standings');
+    expect(h.said).toHaveLength(n + 1);
+    expect(h.state.deadline).toBeGreaterThanOrEqual(h.state.talkUntil!);
+    // The next (and last) round is announced, not closed again
+    h.tick();
+    expect(h.said[n + 1]).toMatch(/letzte Runde/i);
+  });
+
+  it('goes on with a state from before the standings', () => {
+    const h = harness(two);
+    until(h, 'result');
+    for (const key of ['phaseAt', 'roundScores', 'explain'] as const) delete h.state[key];
+    expect(viewFor(h.state, 'tv')).toMatchObject({ phaseAt: null, before: null, explain: null });
+    h.act('anna', { type: 'host_next' });
+    until(h, 'result').act('anna', { type: 'host_next' });
+    expect(viewFor(h.state, 'tv')).toMatchObject({ phase: 'standings', before: {} });
+    until(h, 'over');
+    // In a later round nobody knows the old scores: they simply stand
+    const later = structuredClone(h.state);
+    Object.assign(later, { phase: 'standings', round: 1, scores: { anna: 300 } });
+    delete later.roundScores;
+    expect(viewFor(later, 'tv').before).toEqual({ anna: 300 });
+  });
+
+  it('tells the screens when the explanation is read', () => {
+    setServices({ ai: null, voice: { clip: text => ({ file: 'x.mp3', ms: 4000, text }) } });
+    const h = harness(two);
+    // Behind the welcome and the round's name (4 s + 0.6 s each)
+    expect(viewFor(h.state, 'tv').explain).toEqual({ after: 9200, ms: 4600 });
+    setServices({ ai: null, voice: null });
+    expect(viewFor(harness(two).state, 'tv').explain).toEqual({ after: 1500, ms: 4000 });
+  });
 });

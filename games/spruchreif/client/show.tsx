@@ -4,6 +4,10 @@ import { Avatar } from '@games/ui';
 import type { BluffOptionView, BluffView, DuelAnswerView, DuelView, HerdView, MostLikelyView, SpruchView } from '../shared/types';
 import { BRICK_COLOURS, GapText, Points, colourOf, nameOf, roundType } from './parts';
 import { ROUND_EXPLAIN } from '../shared/explain';
+import { Confetti } from './confetti';
+import { PhoneStandings, TvStandings } from './standings';
+
+const art = (name: string) => new URL(`./art/${name}.webp`, import.meta.url).href;
 
 /*
  * The show on its stage: the question in big outlined letters, answers as speech bubbles in a
@@ -16,7 +20,7 @@ type StageProps = { view: SpruchView; players: PlayerInfo[]; t: TFunction; big: 
 
 /** The page becomes the stage (a colour per round type) while the show runs */
 export function useShowBody(view: SpruchView): void {
-  const key = view.phase === 'over' ? 'over' : roundType(view) ?? 'duel';
+  const key = view.phase === 'over' || view.phase === 'standings' ? view.phase : roundType(view) ?? 'duel';
   useEffect(() => {
     document.body.classList.add('sr-show');
     return () => {
@@ -60,9 +64,9 @@ function Stamp({ children, colour, big, delay = 0, className = '' }: { children:
   );
 }
 
-function Burst({ children, big, dim = false, delay = 0, className = '' }: { children: ReactNode; big: boolean; dim?: boolean; delay?: number; className?: string }) {
+function Burst({ children, big, small = false, dim = false, delay = 0, className = '' }: { children: ReactNode; big: boolean; small?: boolean; dim?: boolean; delay?: number; className?: string }) {
   return (
-    <span className={`sr-burst sr-pop ${dim ? 'dim' : ''} ${big ? 'w-32 text-4xl' : 'w-16 text-lg'} ${className}`} style={{ animationDelay: `${delay}s` }}>
+    <span className={`sr-burst sr-pop ${dim ? 'dim' : ''} ${big ? (small ? 'w-20 text-2xl' : 'w-32 text-4xl') : 'w-16 text-lg'} ${className}`} style={{ animationDelay: `${delay}s` }}>
       {children}
     </span>
   );
@@ -93,31 +97,29 @@ export function Explainer({ view, t, big }: { view: SpruchView; t: TFunction; bi
   const type = roundType(view);
   const r = view.rounds[view.round];
   if (!type || !r) return null;
-  // The moderator reads exactly these sentences; each card pops up about when it is spoken
+  // The moderator reads exactly these sentences; each card pops up when it is spoken
   const steps = ROUND_EXPLAIN[type];
-  const at = steps.map((_, i) => 2.5 + steps.slice(0, i).join(' ').length / 14);
-  const icons: Record<string, string[]> = {
-    herd: ['❓', '✍️', '🐑'],
-    duel: ['✍️', '⚔️', '😂', '💥'],
-    bluff: ['📖', '🤥', '🔍', '🏆'],
-    mostLikely: ['😬', '👉', '👑'],
-  };
+  const total = steps.join(' ').length;
+  const at = steps.map((_, i) => {
+    const share = steps.slice(0, i).join(' ').length / total;
+    return view.explain ? (view.explain.after + view.explain.ms * share) / 1000 : 2.5 + share * total / 14;
+  });
   return (
-    <div className={`flex flex-col items-center ${big ? 'gap-8' : 'gap-4'}`}>
-      <div className={`flex items-center ${big ? 'gap-10' : 'flex-col gap-3'}`}>
-        <img src={`/art/spruchreif/${type}.webp`} alt="" className={`sr-art sr-pop ${big ? 'w-80' : 'w-44'}`} />
-        <div className="flex flex-col items-center gap-3">
-          <Headline big={big} size={big ? 'text-8xl' : 'text-5xl'} className="sr-pop">{t(`round_${type}`)}</Headline>
+    <div className={big ? 'sr-explain big' : 'sr-explain'}>
+      <div className="sr-title">
+        <img src={art(type)} alt="" className="sr-art sr-pop" />
+        <div className="flex min-w-0 flex-col items-center gap-3">
+          <Headline big={big} size="sr-title-text" className="sr-slam-in">{t(`round_${type}`)}</Headline>
           {r.multiplier !== 1 && (
-            <Stamp big={big} colour="#d22f78" delay={0.5}>{t('multiplier', { m: String(r.multiplier).replace('.', ',') })}</Stamp>
+            <Stamp big={big} colour="#d22f78" delay={0.8}>{t('multiplier', { m: String(r.multiplier).replace('.', ',') })}</Stamp>
           )}
         </div>
       </div>
-      <div className={`grid w-full ${big ? `max-w-7xl ${steps.length > 3 ? 'grid-cols-4' : 'grid-cols-3'} gap-5` : 'grid-cols-1 gap-3'}`}>
+      <div className="sr-steps" style={{ '--n': steps.length } as CSSProperties}>
         {steps.map((s, i) => (
-          <div key={i} className={`sr-step sr-pop flex items-center gap-4 ${big ? 'px-6 py-5 text-2xl' : 'px-4 py-3 text-base'}`} style={{ animationDelay: `${at[i]}s` }}>
-            <span className={`shrink-0 ${big ? 'text-5xl' : 'text-3xl'}`} aria-hidden>{icons[type][i] ?? '⭐'}</span>
-            <span className="font-extrabold leading-snug">{s}</span>
+          <div key={i} className="sr-step sr-pop" style={{ animationDelay: `${at[i]}s` }}>
+            <img src={art(`x-${type}-${i + 1}`)} alt="" />
+            <span>{s}</span>
           </div>
         ))}
       </div>
@@ -131,7 +133,7 @@ function Question({ view, t, big, children, hint }: { view: SpruchView; t: TFunc
   return (
     <div className={`flex flex-col items-center justify-center ${big ? 'min-h-[55vh] gap-8' : 'gap-4 py-4'}`}>
       <Sub big={big}>{stepLabel(view, t)}</Sub>
-      <Headline big={big} size={big ? 'text-7xl' : 'text-3xl'} className="sr-pop max-w-6xl">{children}</Headline>
+      <Headline big={big} size={big ? 'text-7xl' : 'text-3xl'} className="sr-pop max-w-6xl"><span className="sr-float">{children}</span></Headline>
       {hint && big && <PhoneHint text={hint} big={big} />}
     </div>
   );
@@ -156,28 +158,31 @@ function HerdShow({ view, d, players, t, big }: StageProps & { d: HerdView }) {
   // Biggest first, so the herd is the first thing you see
   const groups = [...d.groups].sort((a, b) => b.count - a.count);
   const many = groups.length > 6;
+  const crowd = view.players.length > 10;
   return (
-    <div className={`flex flex-col items-center ${big ? 'gap-8' : 'gap-4'}`}>
+    <div className={`flex flex-col items-center ${big ? 'gap-12' : 'gap-4'}`}>
       <Headline big={big} size={big ? 'text-5xl' : 'text-2xl'}>{d.text}</Headline>
-      <div className={`flex flex-wrap items-start justify-center ${big ? (many ? 'gap-x-8 gap-y-10' : 'gap-x-12 gap-y-14') : 'mt-6 gap-x-4 gap-y-10'}`}>
+      <div className={`flex flex-wrap items-start justify-center ${big ? (many ? 'gap-x-16 gap-y-10' : 'gap-x-32 gap-y-14') : 'mt-6 gap-x-4 gap-y-10'}`}>
         {groups.map((g, i) => {
           const lead = max > 1 && g.count === max;
           const delay = (groups.length - 1 - i) * (big ? 0.35 : 0.2);
           return (
             <div key={g.id} className="relative flex flex-col items-center gap-3">
-              <div className={`sr-bubble-big small sr-pop ${i % 2 ? 'tail-right' : ''} ${result && lead ? 'win' : ''} ${result && !lead ? 'lose' : ''}`} style={{ animationDelay: `${delay}s` }}>
-                <span className={`sr-hand block text-center ${big ? (many ? 'text-3xl' : 'text-5xl') : 'text-2xl'}`}>{g.label}</span>
+              <div className="relative">
+                <div className={`sr-bubble-big small sr-pop ${i % 2 ? 'tail-right' : ''} ${result && lead ? 'win' : ''} ${result && !lead ? 'lose' : ''}`} style={{ animationDelay: `${delay}s` }}>
+                  <span className={`sr-hand block text-center ${big ? (many ? 'text-3xl' : 'text-6xl') : 'text-2xl'}`}>{g.label}</span>
+                </div>
+                <Burst big={big} small={many} dim={!lead} delay={delay + 0.3} className={`absolute ${big ? (many ? '-right-14 -top-10' : '-right-20 -top-14') : '-right-11 -top-9'}`}>{g.count}×</Burst>
+                {result && lead && <Stamp big={big} colour="#1fa463" delay={0.8} className={`absolute ${big ? '-left-32 -top-14' : '-left-6 -top-8'}`}>{t('stamp_herd')}</Stamp>}
               </div>
-              <Burst big={big} dim={!lead} delay={delay + 0.3} className={`absolute ${big ? '-right-20 -top-12' : '-right-8 -top-6'}`}>{g.count}×</Burst>
               {g.members && (
-                <div className={`mt-4 flex max-w-md flex-wrap justify-center ${big ? 'gap-2' : 'gap-1'}`}>
+                <div className={`mt-4 flex flex-wrap justify-center ${big ? (crowd ? 'max-w-md gap-1.5' : 'max-w-md gap-2') : 'max-w-md gap-1'}`} style={big && crowd && !many ? { zoom: 1.35 } : undefined}>
                   {g.members.map((id, k) => (
-                    <Brick key={id} view={view} players={players} id={id} big={big && !many} delay={0.3 + k * 0.12}
+                    <Brick key={id} view={view} players={players} id={id} big={big && !many && !crowd} delay={0.3 + k * (crowd ? 0.06 : 0.12)}
                       extra={d.points?.[id] ? <span className="ml-1 rounded bg-white/90 px-1 text-[0.8em]"><Points n={d.points[id]} /></span> : null} />
                   ))}
                 </div>
               )}
-              {result && lead && <Stamp big={big} colour="#1fa463" delay={0.8} className="absolute -left-6 -top-8">{t('stamp_herd')}</Stamp>}
               {result && d.oddOneOut && g.members?.includes(d.oddOneOut) && <Stamp big={false} colour="#e8453c" delay={1}>{t('herd_odd')}</Stamp>}
             </div>
           );
@@ -224,6 +229,7 @@ function DuelBubble({ view, players, t, big, a, side, result, win, lose, total, 
       {result && pct !== null && (
         <Burst big={big} dim={!win} delay={votesIn} className={`absolute ${big ? '-top-4' : '-top-2'} ${side === 'a' ? (big ? '-left-8' : '-left-3') : (big ? '-right-8' : '-right-3')}`}>{pct}%</Burst>
       )}
+      {result && sweep && <Confetti kind="burst" pieces={big ? 44 : 24} delay={votesIn + 0.7} />}
       {result && sweep && (
         <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${big ? '-bottom-12' : '-bottom-8'}`}>
           <Stamp big={big} colour="#d22f78" delay={votesIn + 0.6}>{t('sweep')}</Stamp>
@@ -247,7 +253,8 @@ function DuelShow({ view, d, players, t, big }: StageProps & { d: DuelView }) {
       <div className={`flex flex-col ${big ? 'gap-6' : 'gap-3'}`}>
         <Sub big={big}>{t('duel_of', { n: c.index + 1, total: c.total })}</Sub>
         <Headline big={big} size={big ? 'text-5xl' : 'text-2xl'} className="mx-auto max-w-6xl">{c.text}</Headline>
-        <div className={`flex ${big ? 'flex-row items-end gap-16 px-10' : 'flex-col gap-6'}`}>
+        <div className={`flex ${big ? 'relative flex-row items-end gap-24 px-10' : 'flex-col gap-6'}`}>
+          {big && view.phase === 'vote' && c.a.text && c.b.text && <span className="sr-vs"><Burst big={big} delay={0.9}>{t('vs')}</Burst></span>}
           {(['a', 'b'] as const).map(side => (
             <DuelBubble key={`${c.duelId}-${side}`} view={view} players={players} t={t} big={big} a={c[side]} side={side} result={result} total={total}
               win={win === side || (auto && !!c[side].text)} lose={(win !== null && win !== side) || (auto && !c[side].text)} sweep={c.sweep === side} />
@@ -273,6 +280,35 @@ function DuelShow({ view, d, players, t, big }: StageProps & { d: DuelView }) {
   }
   if (d.all) {
     const many = d.all.length;
+    // A big party: everything on one screen, small cards (the full texts are on the phones)
+    if (big && many > 4) {
+      return (
+        <div className="sr-authors" style={{ '--cols': many > 12 ? 5 : many > 6 ? 4 : 3, '--k': many > 8 ? 1 : 1.3 } as CSSProperties}>
+          <Headline big={big} size="sr-authors-title">{t('authors_title')}</Headline>
+          <div className="sr-authors-grid">
+            {d.all.map((x, i) => (
+              <div key={x.duelId} className="sr-pair sr-pop" style={{ animationDelay: `${0.3 + i * 0.12}s` }}>
+                <small>{x.text}</small>
+                {(['a', 'b'] as const).map(side => {
+                  const a = x[side];
+                  const other = x[side === 'a' ? 'b' : 'a'];
+                  return (
+                    <span key={side} className={`sr-pair-row ${(a.points ?? 0) > (other.points ?? 0) ? 'win' : ''}`}>
+                      {a.author && <Avatar name={nameOf(view, a.author)} avatar={players.find(p => p.id === a.author)?.avatar} size={26} />}
+                      <span className="min-w-0 flex-1">
+                        <b className="sr-hand">{a.hidden ? t('hidden') : a.text ?? t('no_answer')}</b>
+                        {a.author && <em style={{ color: colourOf(view, a.author) }}>{nameOf(view, a.author)}</em>}
+                      </span>
+                      {!!a.points && <Points n={a.points} />}
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="flex flex-col gap-4">
         <Headline big={big} size={big ? 'text-5xl' : 'text-3xl'}>{t('authors_title')}</Headline>
@@ -340,6 +376,7 @@ function BluffShow({ view, d, players, t, big }: StageProps & { d: BluffView }) 
           {voters.length === 0 && <span className={`sr-on-dark sr-pop font-extrabold ${big ? 'text-3xl' : ''}`} style={{ animationDelay: '0.5s' }}>{t('bluff_nobody')}</span>}
         </div>
         <div key={current.id} className={`sr-bubble-big sr-pop relative ${big ? 'max-w-5xl px-16' : 'small'} ${current.truth ? 'win' : ''}`}>
+          {current.truth && <Confetti kind="burst" pieces={big ? 40 : 24} delay={at} />}
           <div className={`sr-hand text-center ${handSize(current.text, big)}`}>{current.hidden ? t('hidden') : current.text}</div>
         </div>
         <div className={`relative z-10 ${big ? '-mt-4' : '-mt-2'}`}><Stamp big={big} colour={v.colour} delay={at}>{v.text}</Stamp></div>
@@ -406,6 +443,8 @@ function MostLikelyShow({ view, d, players, t, big }: StageProps & { d: MostLike
   // Everyone who got votes, most votes in the middle of the attention: left to right, most first
   const got = view.players.map(p => p.id).filter(id => (counts[id] ?? 0) > 0).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
   const result = view.phase === 'result';
+  // Fewest votes first, the winner's tower last (then only the names appear on the bricks)
+  const wait = (i: number, k: number) => (result ? k * 0.05 : (got.length - 1 - i) * Math.min(0.5, 2.4 / got.length) + k * Math.min(0.15, 1.6 / (counts[got[i]] ?? 1)));
   return (
     <div className={`flex flex-col items-center ${big ? 'gap-6' : 'gap-3'}`}>
       <Headline big={big} size={big ? 'text-5xl' : 'text-2xl'} className="max-w-6xl">{q}</Headline>
@@ -416,10 +455,10 @@ function MostLikelyShow({ view, d, players, t, big }: StageProps & { d: MostLike
           return (
             <div key={id} className="flex min-w-0 flex-col items-center gap-2">
               {/* The votes stack up like a tower above the person */}
-              <div className={`flex flex-col-reverse items-center ${big ? 'mb-2 gap-1' : 'mb-1 gap-0.5'}`}>
+              <div className={(counts[id] ?? 0) > 5 ? `sr-tower ${big ? 'mb-2 gap-1' : 'mb-1 gap-0.5'}` : `flex flex-col-reverse items-center ${big ? 'mb-2 gap-1' : 'mb-1 gap-0.5'}`}>
                 {vs.length > 0
-                  ? vs.map((v, k) => <Brick key={v} view={view} players={players} id={v} big={big && got.length <= 6} delay={i * 0.5 + k * 0.15} />)
-                  : Array.from({ length: counts[id] ?? 0 }, (_, k) => <span key={k} className="sr-brick sr-drop h-8 w-24" style={{ background: '#fff', animationDelay: `${i * 0.5 + k * 0.15}s` }} />)}
+                  ? vs.map((v, k) => <Brick key={v} view={view} players={players} id={v} big={big && got.length <= 6 && (counts[id] ?? 0) <= 5} delay={wait(i, k)} />)
+                  : Array.from({ length: counts[id] ?? 0 }, (_, k) => <span key={k} className="sr-brick sr-drop h-8 w-24" style={{ background: '#fff', animationDelay: `${wait(i, k)}s` }} />)}
               </div>
               <div className={`relative ${result && lead ? 'sr-bounce' : ''}`}>
                 <span className="block rounded-full ring-[6px] ring-[#1d1330]" style={{ background: '#fff' }}>
@@ -427,7 +466,7 @@ function MostLikelyShow({ view, d, players, t, big }: StageProps & { d: MostLike
                 </span>
               </div>
               <span className={`sr-headline max-w-[12ch] truncate ${big ? 'text-3xl' : 'text-base'}`}>{result && lead ? '👑 ' : ''}{nameOf(view, id)}</span>
-              <Burst big={false} dim={!lead} delay={i * 0.5 + 0.4}>{counts[id]}</Burst>
+              <Burst big={false} dim={!lead} delay={wait(i, 0) + 0.4}>{counts[id]}</Burst>
             </div>
           );
         })}
@@ -457,12 +496,16 @@ export function ShowStage(props: { view: SpruchView; players: PlayerInfo[]; t: T
   const big = props.big ?? false;
   const p = { ...props, big };
   if (view.phase === 'roundIntro') return <Explainer view={view} t={t} big={big} />;
+  if (view.phase === 'standings') return big ? <TvStandings {...p} /> : <PhoneStandings {...p} />;
   const d = view.data;
   if (!d) return <Headline big={big}>{t('get_ready')}</Headline>;
-  switch (d.kind) {
-    case 'herd': return <HerdShow {...p} d={d} />;
-    case 'duel': return <DuelShow {...p} d={d} />;
-    case 'bluff': return <BluffShow {...p} d={d} />;
-    case 'mostLikely': return <MostLikelyShow {...p} d={d} />;
-  }
+  const scene = d.kind === 'herd' ? <HerdShow {...p} d={d} />
+    : d.kind === 'duel' ? <DuelShow {...p} d={d} />
+      : d.kind === 'bluff' ? <BluffShow {...p} d={d} />
+        : <MostLikelyShow {...p} d={d} />;
+  // On the TV the scene stands in the middle of the stage, not at its top
+  if (!big) return scene;
+  // A 720p TV gets the same scene a bit smaller: Ronny and the clock need their room there too
+  const zoom = Math.max(0.75, Math.min(1, window.innerHeight / 900));
+  return <div className={`sr-scene ${['vote', 'whoWroteIt', 'input'].includes(view.phase) ? 'asking' : ''}`}><div style={{ zoom }}>{scene}</div></div>;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameUiProps, PlayerInfo, TFunction } from '@games/shared';
-import { Avatar, Confetti } from '@games/ui';
+import { Avatar } from '@games/ui';
 import type {
   BluffView,
   DuelAnswerView,
@@ -11,6 +11,8 @@ import type {
   SpruchAction,
   SpruchView,
 } from '../shared/types';
+import { Confetti } from './confetti';
+import { useMoments } from './sync';
 import './theme.css';
 
 /** Each player's colour (bricks, score stripes) */
@@ -67,7 +69,7 @@ export function GapText({ text, fill }: { text: string; fill?: string | null }) 
     <>
       {before}
       {fill
-        ? <span className="sr-pop rounded-lg px-2" style={{ background: 'var(--mustard)', color: '#3b2b4f' }}>{fill}</span>
+        ? <span className="sr-gap sr-pop">{fill}</span>
         : <span className="inline-block w-24 border-b-4 align-baseline" style={{ borderColor: 'var(--mustard)' }} />}
       {after}
     </>
@@ -489,11 +491,7 @@ export function EndScreen({ view, players, t, big = false }: { view: SpruchView;
   const rest = ranked.slice(3);
   const k = big ? density(rest.length + 3) : 0;
   // The ceremony: third, second, then the winner with confetti; everyone else after that
-  const [stage, setStage] = useState(0);
-  useEffect(() => {
-    const ids = [1000, 2400, 4000, 5600].map((ms, n) => setTimeout(() => setStage(n + 1), ms));
-    return () => ids.forEach(clearTimeout);
-  }, []);
+  const stage = useMoments([1000, 2400, 4000, 5600]);
   const extras = (id: string, small: boolean) => (
     <>
       {(view.titles[id] ?? []).slice(0, 2).map((title, j) => <span key={j} className={`sr-mustard ${small ? 'text-xs' : big ? 'text-lg' : 'text-xs'}`}>„{title}“</span>)}

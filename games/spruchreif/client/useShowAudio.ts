@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameAudio } from '@games/shared';
 import type { RoundType, SpruchView } from '../shared/types';
 import { roundType, type Props } from './parts';
+import { STANDINGS_AT, hasOvertaking } from './standings';
 import { ShowSound, type JingleId, type TrackId } from './sound';
 
 /*
@@ -32,6 +33,7 @@ function jingleOnEnter(view: SpruchView): JingleId | null {
   switch (view.phase) {
     case 'roundIntro': return view.round === 0 ? 'title' : 'round_intro';
     case 'reveal': return d?.kind === 'bluff' ? null : 'reveal_whoosh';
+    case 'standings': return 'reveal_whoosh';
     case 'authors': return 'reveal_hit';
     case 'over': return 'winner';
     case 'result':
@@ -48,6 +50,17 @@ function jingleOnEnter(view: SpruchView): JingleId | null {
     default:
       return null;
   }
+}
+
+/** Soft hits within a scene, [sound, ms after its start]: Ronny may talk at the same time */
+function laterHits(view: SpruchView): Array<[JingleId, number]> {
+  if (view.phase === 'vote' && view.data?.kind === 'duel') return [['vs', 950]];
+  if (view.phase !== 'standings') return [];
+  return [
+    ['count', STANDINGS_AT.count],
+    ...(hasOvertaking(view) ? [['overtake', STANDINGS_AT.move] as [JingleId, number]] : []),
+    ['lead', STANDINGS_AT.lead],
+  ];
 }
 
 const allDone = (view: SpruchView) => view.expected.length > 0 && view.expected.every(id => view.done.includes(id));
@@ -117,6 +130,8 @@ export function useShowAudio(props: Props, role: 'tv' | 'phone'): ShowSound {
     if (ACTIVE.includes(before.phase) && !before.allDone && !view.paused) sound.jingle('time_up');
     const j = jingleOnEnter(view);
     if (j) sound.jingle(j);
+    const ids = laterHits(view).map(([id, ms]) => setTimeout(() => sound.jingle(id), ms));
+    return () => ids.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
