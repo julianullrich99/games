@@ -2,7 +2,8 @@
 // Dev-time only: Strudel/superdough (AGPL) run in headless Chromium and never ship;
 // only the rendered audio in games/spruchreif/music/ does. See README.md.
 //
-//   cd scripts/music && npm install && node render.mjs [--preview <dir>] [track ...]
+//   cd scripts/music && npm install && node render.mjs [--game <id>] [--preview <dir>] [track ...]
+//   --game <id>: patterns-<id>.mjs -> games/<id>/music (default: Spruchreif)
 //
 // Each stem is rendered for two loop lengths; the second loop already carries the tails
 // of the first, so it loops seamlessly. The file holds that loop with PAD seconds of
@@ -19,7 +20,6 @@ import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(HERE, '../../games/spruchreif/music');
 const SR = 44100;
 const PAD = 0.25;
 const KBPS = { base: 96, rhythm: 80, urgency: 64 };
@@ -31,6 +31,10 @@ const args = process.argv.slice(2);
 const pi = args.indexOf('--preview');
 const previewDir = pi >= 0 ? resolve(args[pi + 1]) : null;
 if (pi >= 0) args.splice(pi, 2);
+const gi = args.indexOf('--game');
+const game = gi >= 0 ? args.splice(gi, 2)[1] : 'spruchreif';
+const PATTERNS = game === 'spruchreif' ? './patterns.mjs' : `./patterns-${game}.mjs`;
+const OUT = resolve(HERE, `../../games/${game}/music`);
 
 function chromePath() {
   if (process.env.CHROME) return process.env.CHROME;
@@ -43,7 +47,7 @@ function chromePath() {
 }
 
 const ENTRY = `
-import { TRACKS } from './patterns.mjs';
+import { TRACKS } from '${PATTERNS}';
 import { setAudioContext, registerSynthSounds, initAudio, superdough, resetGlobalEffects, setSuperdoughAudioController } from 'superdough';
 
 const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };

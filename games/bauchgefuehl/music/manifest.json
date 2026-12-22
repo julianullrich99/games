@@ -1,0 +1,105 @@
+{
+  "tracks": {
+    "calm": {
+      "bpm": 104,
+      "bars": 16,
+      "loop": 36.923084,
+      "stems": {
+        "base": {
+          "file": "calm-base.mp3",
+          "start": 0.284558,
+          "v": "826b2b7d1f"
+        },
+        "rhythm": {
+          "file": "calm-rhythm.mp3",
+          "start": 0.275057,
+          "v": "ba51efa866"
+        },
+        "urgency": {
+          "file": "calm-urgency.mp3",
+          "start": 0.275057,
+          "v": "76754251e7"
+        }
+      }
+    },
+    "blitz": {
+      "bpm": 132,
+      "bars": 16,
+      "loop": 29.090907,
+      "stems": {
+        "base": {
+          "file": "blitz-base.mp3",
+          "start": 0.284558,
+          "v": "f130ba9d41"
+        },
+        "rhythm": {
+          "file": "blitz-rhythm.mp3",
+          "start": 0.275057,
+          "v": "1ba2c4eed9"
+        },
+        "urgency": {
+          "file": "blitz-urgency.mp3",
+          "start": 0.275057,
+          "v": "66a8226ee0"
+        }
+      }
+    },
+    "reveal": {
+      "bpm": 100,
+      "bars": 8,
+      "loop": 19.2,
+      "stems": {
+        "base": {
+          "file": "reveal-base.mp3",
+          "start": 0.284558,
+          "v": "251de7bfed"
+        },
+        "rhythm": {
+          "file": "reveal-rhythm.mp3",
+          "start": 0.275057,
+          "v": "6721446119"
+        }
+      }
+    },
+    "finale": {
+      "bpm": 122,
+      "bars": 16,
+      "loop": 31.47542,
+      "stems": {
+        "base": {
+          "file": "finale-base.mp3",
+          "start": 0.284558,
+          "v": "0502b1bde2"
+        },
+        "rhythm": {
+          "file": "finale-rhythm.mp3",
+          "start": 0.275057,
+          "v": "bcd1a2c427"
+        },
+        "urgency": {
+          "file": "finale-urgency.mp3",
+          "start": 0.275057,
+          "v": "e55e056cbf"
+        }
+      }
+    },
+    "party": {
+      "bpm": 116,
+      "bars": 16,
+      "loop": 33.103447,
+      "stems": {
+        "base": {
+          "file": "party-base.mp3",
+          "start": 0.284558,
+          "v": "6eec7e1cda"
+        },
+        "rhythm": {
+          "file": "party-rhythm.mp3",
+          "start": 0.275057,
+          "v": "6f710c7a9f"
+        }
+      }
+    }
+  },
+  "pad": 0.25
+}
