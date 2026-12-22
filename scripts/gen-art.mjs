@@ -42,7 +42,6 @@ const JOBS = [
     prompt: `${STYLE}. Cute happy ${subject} as a paper cut-out game character, head and shoulders, big friendly eyes, centered, filling most of the frame, plain solid ${BACKGROUNDS[i % BACKGROUNDS.length]} paper background edge to edge.`,
   })),
   ...[
-    ['estimate', 'a snowy mountain peak with a big yellow measuring tape and a question mark sign'],
     ['hitster', 'a colorful vinyl record player with music notes flying out'],
     ['spruchreif', 'two big speech bubbles and a golden microphone on a little stage'],
   ].map(([id, subject], i) => ({

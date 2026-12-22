@@ -24,7 +24,6 @@ platform/
   shared/      Platform types (Room, Player, events) and the GamePlugin contract
   ui/          UI kit for platform and games: Avatar, Countdown, Splash, Confetti
 games/
-  estimate/    placeholder game (estimation quiz), the reference plugin
     server/    rules (GamePlugin) + server-only data
     client/    Game, Tv, Settings components + messages
     shared/    state / action / view / config types
@@ -61,7 +60,7 @@ These are taken from hitster-online, where they currently live mixed in with Hit
 
 ## GamePlugin contract
 
-The source of truth is `platform/shared/src/plugin.ts` (server side) and `platform/shared/src/client.ts` (client side). `games/estimate` is the reference game.
+The source of truth is `platform/shared/src/plugin.ts` (server side) and `platform/shared/src/client.ts` (client side). `games/schwindel` is a good example to read first.
 
 A game package `games/<id>` (npm workspace `@games/<id>`) has:
 
@@ -75,7 +74,7 @@ Rules:
 2. **Use the context, not the environment:** `ctx.now` instead of `Date.now()`, `ctx.random()` instead of `Math.random()`, and `ctx.schedule` / `ctx.cancel` instead of `setTimeout`. Timers fire as `by: 'system'`.
 3. **Async work goes through `ctx.run`.** The result comes back as a normal action. Examples are starting Spotify playback and looking up a release year. `onAction` stays synchronous and testable.
 4. **Reject with `throw new GameError('<gameId>.<key>')`.** The state and effects of that call are thrown away, and the client shows the translated message.
-5. **Clients only ever get `viewFor(...)`.** They never get raw state. After every change, each socket gets its own view (a player id, `'tv'` or `'spectator'`). Data the client must not see stays on the server, like the estimate answers in `server/questions.ts`. Moments like "play now" are `ctx.cue(kind, inMs)`, not state.
+5. **Clients only ever get `viewFor(...)`.** They never get raw state. After every change, each socket gets its own view (a player id, `'tv'` or `'spectator'`). Data the client must not see stays on the server, like Spruchreif's true answers. Moments like "play now" are `ctx.cue(kind, inMs)`, not state.
 6. **The client never runs game logic.** A game's client package renders the view and sends actions, and that's all it does.
 
 ## Socket events
@@ -94,7 +93,7 @@ Games don't define their own Socket.io events. Each game's action union is its p
 
 hitster-online keeps running at hitster.julianullrich.de until the platform version is as good.
 
-1. **Scaffold** ✅ (2026-12-18): workspaces, platform server and client, and the estimate game. Runs at games.julianullrich.de.
+1. **Scaffold** ✅ (2026-12-18): workspaces, platform server and client, and a small estimation quiz as placeholder game (removed 2026-12-22). Runs at games.julianullrich.de.
 2. **Platform parity with hitster-online** ✅ (2026-12-18): the platform was written fresh in step 1, so this step added what Hitster had at platform level and the platform still lacked: open rooms list, teams, audio unlock + device mute, browser logging, a UI kit (avatars, countdown, splash, confetti), and server hooks for game HTTP routes and runtime handoff. Left in Hitster on purpose (it goes into the Hitster plugin in step 3): bots, timeline/turn UI, Spotify (incl. the TV's Web Playback SDK).
 3. ✅ **Hitster as a plugin** (2026-12-18): `games/hitster` (Apache-2.0, see its `NOTICE`). The rules are rewritten on plain JSON state (`server/engine.ts`, turn flow via `ctx.schedule`, preview URL and MusicBrainz year via `ctx.run`). Spotify deck building, embed previews, original years and naming were taken over with their tests. The UI follows design A "Vinyl-Nacht" (record with timer ring, vertical timeline with ▲/▼ placeholder, reveal stage, end screen with fanned cards); the game shows its own end screen (`ownResult`). Open: full songs via Spotify Connect + TV Web Playback SDK (connect login routes via `server.init`, tokens via `saveRuntime`), streak and end statistics (not decided yet).
    Platform: generated background music (`platform/client/src/music.ts`) that steps back while a game plays audio; auto = TV, phones only without TV.

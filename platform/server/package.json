@@ -10,7 +10,6 @@
   "dependencies": {
     "@games/bauchgefuehl": "*",
     "@games/shared": "*",
-    "@games/estimate": "*",
     "express": "^4.21.2",
     "socket.io": "^4.8.1",
     "@games/hitster": "*",

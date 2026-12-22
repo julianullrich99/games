@@ -24,7 +24,7 @@ Several players: open more browser tabs, or use **Add a player on this device** 
 
 ## Adding a game
 
-1. Copy `games/estimate` to `games/<id>` and rename the package to `@games/<id>`.
+1. Copy the structure of `games/schwindel` to `games/<id>` (without its voice, music and art) and name the package `@games/<id>`.
 2. Write the rules in `server/index.ts` (`defineGame`), the screens in `client/`, and tests next to the rules.
 3. Register it in `platform/server/src/games.ts` and `platform/client/src/games.ts`, and add `"@games/<id>": "*"` to both packages' dependencies.
 4. `npm install && npm test`.
