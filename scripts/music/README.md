@@ -85,3 +85,25 @@ if the peaks would clip.
 4. Commit the changed MP3s and `manifest.json`.
 
 Each stem URL carries a content hash (`?v=`), so browsers fetch the new files.
+
+## Bauchgefühl
+
+The same renderer makes the music of Bauchgefühl from `patterns-bauchgefuehl.mjs`:
+
+```sh
+node render.mjs --game bauchgefuehl [track ...]    # writes games/bauchgefuehl/music/
+node check.mjs --game bauchgefuehl                 # measures loudness, peaks, clipping and loop seams
+```
+
+| Track  | Where                                        | BPM | Bars | Stems                 |
+|--------|----------------------------------------------|-----|------|-----------------------|
+| calm   | explanations (base only), guessing (+ rhythm) | 104 | 16   | base, rhythm, urgency |
+| blitz  | Mehrheits-Blitz                              | 132 | 16   | base, rhythm, urgency |
+| reveal | reveals before the points, awards            | 100 | 8    | base, rhythm          |
+| finale | questions of the last round                  | 122 | 16   | base, rhythm, urgency |
+| party  | opening, points, standings, winner           | 116 | 16   | base, rhythm          |
+
+All tracks are in C, like the game's effects, and share the hook C–A–E ("BAUCH-ge-FÜHL": long,
+short, long). The urgency stem fades in gradually while the timer runs out. If a file can't be
+loaded, the client plays a small WebAudio groove instead (`playStep` in
+`games/bauchgefuehl/client/sound.ts`).

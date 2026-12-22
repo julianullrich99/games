@@ -8,6 +8,7 @@
     "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --external:bufferutil --external:utf-8-validate --outfile=dist/index.js --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
+    "@games/bauchgefuehl": "*",
     "@games/shared": "*",
     "@games/estimate": "*",
     "express": "^4.21.2",

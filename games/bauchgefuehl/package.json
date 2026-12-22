@@ -1,0 +1,20 @@
+{
+  "name": "@games/bauchgefuehl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./server/index.ts",
+    "./client": "./client/index.tsx"
+  },
+  "dependencies": {
+    "@fontsource-variable/rubik": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
+    "@fontsource/noto-emoji": "^5.3.1",
+    "@games/shared": "*",
+    "@games/ui": "*"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}
