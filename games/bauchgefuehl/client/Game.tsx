@@ -94,7 +94,7 @@ function HostBar({ view, t, act }: Ctx) {
   );
 }
 
-const Center = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`bg-center ${className}`}>{children}</div>;
+const Center = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`bg-mid ${className}`}>{children}</div>;
 const Art = ({ name }: { name: string }) => <img className="bg-part" src={`${ART}/${name}.webp`} alt="" />;
 
 function Screen(c: Ctx) {

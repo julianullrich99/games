@@ -15,8 +15,21 @@ const ART_SLUGS = [
   'alien', 'robot', 'ghost', 'pumpkin', 'cactus', 'mushroom', 'pizza', 'rainbow', 'star', 'fire', 'guitar', 'tophat',
 ];
 
-/** URL of the avatar's illustration, or null (unknown avatar: show the emoji or initial) */
+/** A player's own selfie: the server gives every upload a new random id (never taken from a client) */
+const SELFIE = /^selfie:([a-f0-9]{24})$/;
+/** Start of the only picture format a selfie can have */
+export const SELFIE_DATA = 'data:image/jpeg;base64,';
+/** The picture itself, decoded; its data URL has to fit into one socket message (64 KB) */
+export const MAX_SELFIE_BYTES = 40_000;
+
+export const isSelfie = (avatar: string | null | undefined): boolean => !!avatar && SELFIE.test(avatar);
+
+/** URL of the avatar's picture, or null (unknown avatar: show the emoji or initial) */
 export function avatarArt(avatar: string | null | undefined): string | null {
+  const selfie = avatar && SELFIE.exec(avatar);
+  if (selfie) return `/api/selfies/${selfie[1]}`;
+  // On the own device, before it is uploaded
+  if (avatar?.startsWith(SELFIE_DATA)) return avatar;
   const i = avatar ? AVATARS.indexOf(avatar) : -1;
   return i >= 0 && ART_SLUGS[i] ? `/art/avatars/${ART_SLUGS[i]}.webp` : null;
 }

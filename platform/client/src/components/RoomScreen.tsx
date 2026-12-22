@@ -166,7 +166,8 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
               <span className="font-display text-lg">{t('pick_avatar')}{seats.length > 1 ? ` · ${pickSeat.name}` : ''}</span>
               <button type="button" className="btn-ghost btn-small" aria-label={t('close')} onClick={() => setPickFor(null)}><Icon name="close" size={16} /></button>
             </div>
-            <AvatarPicker label={t('pick_avatar')} value={pickSeat.avatar} onPick={a => void roomClient.setAvatar(pickSeat.id, a).then(r => { if (check(r)) setPickFor(null); })} />
+            <AvatarPicker label={t('pick_avatar')} value={pickSeat.avatar} onPick={a => void roomClient.setAvatar(pickSeat.id, a).then(r => { if (check(r)) setPickFor(null); })} 
+              onSelfie={url => void roomClient.setSelfie(pickSeat.id, url).then(r => { if (check(r)) setPickFor(null); })} />
           </div>
         )}
         <details className="group mt-3">
@@ -322,7 +323,8 @@ function PlayerRow({ player: p, room, seats, isAdmin, check }: {
       </button>
       {open && local && (
         <div className="px-3 pb-3">
-          <AvatarPicker label={t('pick_avatar')} value={p.avatar} onPick={a => void roomClient.setAvatar(p.id, a).then(check)} />
+          <AvatarPicker label={t('pick_avatar')} value={p.avatar} onPick={a => void roomClient.setAvatar(p.id, a).then(check)} 
+            onSelfie={url => void roomClient.setSelfie(p.id, url).then(check)} />
         </div>
       )}
       {open && (canManage || canRemoveLocal) && (

@@ -1,4 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
+import { SELFIE_DATA, isSelfie } from '@games/shared';
 import type {
   ClientToServerEvents,
   CueMessage,
@@ -79,8 +80,11 @@ function save(key: string, value: unknown): void {
 export const savedName = (): string => load<string>(NAME_KEY) ?? '';
 export const saveName = (name: string) => save(NAME_KEY, name);
 const AVATAR_KEY = 'games_avatar';
+/** One of AVATARS, or the own selfie as a data URL */
 export const savedAvatar = (): string | null => load<string>(AVATAR_KEY);
 export const saveAvatar = (avatar: string) => save(AVATAR_KEY, avatar);
+/** What goes along with a join: a selfie is too big for that and follows on its own (sendSelfie) */
+const joinAvatar = (): string | undefined => { const a = savedAvatar(); return a && !a.startsWith(SELFIE_DATA) ? a : undefined; };
 export const lastRoom = (): SavedRoom | null => {
   const r = load<{ code?: unknown; seats?: Array<Partial<SavedSeat>> }>(LAST_ROOM_KEY);
   if (!r || typeof r.code !== 'string' || !Array.isArray(r.seats) || r.seats.length === 0) return null;
@@ -148,7 +152,7 @@ class RoomClient {
   async create(name: string): Promise<Res> {
     this.reset();
     const conn = this.connect({ token: newToken(), id: '', name });
-    const res = await emitAck<{ code: string; playerId: string }>(conn.socket, 'room:create', { name, avatar: savedAvatar() ?? undefined });
+    const res = await emitAck<{ code: string; playerId: string }>(conn.socket, 'room:create', { name, avatar: joinAvatar() });
     if (!res.ok) {
       this.reset();
       return res;
@@ -223,6 +227,26 @@ class RoomClient {
     if (!conn) return { ok: false, code: 'not_in_room' };
     if (conn === this.conns[0]) saveAvatar(avatar);
     return emitAck(conn.socket, 'room:avatar', { avatar });
+  }
+
+  /** Selfie (JPEG data URL, filter already drawn in) for a local seat; the main seat's is remembered */
+  async setSelfie(seatId: string, selfie: string): Promise<Res> {
+    const conn = this.conns.find(c => c.id === seatId);
+    if (!conn) return { ok: false, code: 'not_in_room' };
+    if (conn === this.conns[0]) saveAvatar(selfie);
+    this.selfieSentTo = conn === this.conns[0] ? seatId : this.selfieSentTo;
+    return emitAck(conn.socket, 'room:avatar', { selfie });
+  }
+
+  private selfieSentTo = '';
+
+  /** New in a room with a remembered selfie: upload it once */
+  private sendSelfie(room: RoomInfo): void {
+    const id = this.conns[0]?.id, saved = savedAvatar();
+    const me = id && room.players.find(p => p.id === id);
+    if (!me || isSelfie(me.avatar) || !saved?.startsWith(SELFIE_DATA) || this.selfieSentTo === id) return;
+    this.selfieSentTo = id;
+    void this.setSelfie(id, saved);
   }
 
   setTvMusic = (volume: number) => this.main ? emitAck(this.main, 'room:tv-music', { volume }) : notInRoom();
@@ -314,7 +338,7 @@ class RoomClient {
   }
 
   private async joinSeat(conn: SeatConn, code: string): Promise<Res<{ code: string; playerId: string }>> {
-    const res = await emitAck<{ code: string; playerId: string }>(conn.socket, 'room:join', { code, name: conn.name, avatar: conn === this.conns[0] ? savedAvatar() ?? undefined : undefined });
+    const res = await emitAck<{ code: string; playerId: string }>(conn.socket, 'room:join', { code, name: conn.name, avatar: conn === this.conns[0] ? joinAvatar() : undefined });
     if (res.ok) {
       conn.joined = true;
       if (res.playerId !== conn.id) {
@@ -339,6 +363,7 @@ class RoomClient {
       if (!isMain()) return;
       if (room.status === 'lobby') this.views.clear();
       this.update({ room });
+      this.sendSelfie(room);
       this.flushLogs(socket);
     });
     socket.on('game:view', msg => {

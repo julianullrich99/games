@@ -52,8 +52,12 @@ These are taken from hitster-online, where they currently live mixed in with Hit
 - **Timers**: games ask for them through the context and the platform runs them. That way timers survive the handoff.
 - **Synced cues**: `playAt` / `serverNow` scheduling for audio or other cues that every device has to hit at the same moment.
 - **State file**: room state, pending timers and game runtime data are written atomically to `HANDOFF_FILE` at most once a second after changes, every minute, and on SIGTERM; the server picks them up on start. Empty rooms keep their expiry clock across restarts. The file holds token hashes and game secrets (mode 600).
-- **Audio**: one shared `<audio>` element and AudioContext per device, unlocked on the first tap (iOS), plus a per-device mute (🔊 in the header and on the TV). Games get `audio.play(url, { delayMs })` (pass a cue's delay to stay in sync) and `audio.effect('chime' | 'success' | 'fail' | 'tick' | 'fanfare')`.
-- **i18n** (DE by default, plus EN), header, language switcher, and the `[ROOM] area: message` logging. Games get `log(area, message)`, which goes from the browser into the server log (buffered while offline).
+- **Audio**: one shared `<audio>` element and AudioContext per device, unlocked on the first tap (iOS), plus a per-device mute (in the room menu and on the TV). Games get `audio.play(url, { delayMs })` (pass a cue's delay to stay in sync) and `audio.effect('chime' | 'success' | 'fail' | 'tick' | 'fanfare')`.
+- **Phone screen**: no header. One menu button in the top right corner (`RoomMenu`) holds sound, music, language, back to lobby and leave; line icons live in `components/icons.tsx`. A game that starts at the very top sets `ownTop` and leaves that corner free.
+- **TV motion**: the TV ignores "reduced motion" (many TV boxes report it): platform and game styles only calm down phones (`html:not(.is-tv)` or a phone class). Each screen logs size, reduced motion and browser once as `tv:` in the server log.
+- **Late screens**: `useLateSync(root, view.phaseAt, serverTime)` from `@games/ui` moves a screen that opens in the middle of a scene ahead to where the others are; `useStep` for steps in code.
+- **Selfies** (`client/src/selfie`, `SelfieCam`, `server/src/selfies.ts`): an avatar can be a selfie, always with a filter on the face. Face detection runs on the phone (MediaPipe face landmarker, Apache-2.0, program and model served by us). It is pinned to 0.10.21, because 1.x reports usage to Google; the build fails if that gets in. Only the finished 320 px JPEG goes to the server, is kept in memory with the player (and in the handoff file) under a random id, and is gone with the room. The props come from `scripts/art-masks.mjs`.
+- **i18n** (DE by default, plus EN), language switcher, and the `[ROOM] area: message` logging. Games get `log(area, message)`, which goes from the browser into the server log (buffered while offline).
 
 ## GamePlugin contract
 

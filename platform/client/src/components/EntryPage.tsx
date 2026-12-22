@@ -100,7 +100,8 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
         </div>
         {picking && (
           <div className="mt-3">
-            <AvatarPicker label={t('pick_avatar')} value={shownAvatar} onPick={a => { setAvatar(a); saveAvatar(a); setPicking(false); }} />
+            <AvatarPicker label={t('pick_avatar')} value={shownAvatar} onPick={a => { setAvatar(a); saveAvatar(a); setPicking(false); }}
+              onSelfie={url => { setAvatar(url); saveAvatar(url); setPicking(false); }} />
           </div>
         )}
       </div>

@@ -229,7 +229,11 @@ io.on('connection', (socket: GameServerSocket) => {
 
   socket.on('room:avatar', (req, ack) => {
     const s = seated(socket);
-    reply(ack, s ? rooms.setAvatar(s.code, s.player, req?.avatar) : notInRoom);
+    if (!s) return reply(ack, notInRoom);
+    const selfie = (req as { selfie?: unknown } | undefined)?.selfie;
+    reply(ack, selfie === undefined
+      ? rooms.setAvatar(s.code, s.player, (req as { avatar?: unknown } | undefined)?.avatar)
+      : rooms.setSelfie(s.code, s.player, selfie));
   });
 
   socket.on('room:tv-music', (req, ack) => {
@@ -299,6 +303,13 @@ app.get('/api/rooms', (_req, res) => {
   res.json(rooms.summaries());
 });
 
+app.get('/api/selfies/:id', (req, res) => {
+  const jpeg = rooms.selfie(req.params.id);
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' });
+  if (!jpeg) return void res.status(404).set('Cache-Control', 'no-store').end();
+  res.set('Cache-Control', 'private, max-age=86400, immutable').type('image/jpeg').send(jpeg);
+});
+
 // Games' own HTTP routes (e.g. an OAuth callback) under /api/games/<id>/...
 for (const plugin of games.values()) {
   const router = express.Router();
@@ -350,6 +361,14 @@ app.use('/api', (_req, res) => {
 });
 
 if (existsSync(CLIENT_DIST)) {
+  // The face detection's program is 9.5 MB; the build puts compressed copies next to it (vite.config.ts)
+  app.get('/mediapipe/:file([\\w.]+\\.wasm)', (req, res, next) => {
+    const encoding = req.acceptsEncodings('br', 'gzip');
+    const file = join(CLIENT_DIST, 'mediapipe', `${req.params.file}.${encoding === 'br' ? 'br' : 'gz'}`);
+    if (!encoding || !existsSync(file)) return next();
+    res.set({ 'Content-Encoding': encoding, Vary: 'Accept-Encoding', 'Cache-Control': 'public, max-age=604800' });
+    res.type('application/wasm').sendFile(file);
+  });
   app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
   app.get('*', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');

@@ -79,8 +79,8 @@ export interface ClientToServerEvents {
   'team:create': (req: { name: string }, ack: Ack) => void;
   'team:join': (req: { teamId: string }, ack: Ack) => void;
   'team:leave': (ack: Ack) => void;
-  /** Change your own avatar */
-  'room:avatar': (req: { avatar: string }, ack: Ack) => void;
+  /** Change your own avatar: one of AVATARS, or a selfie as a JPEG data URL (avatars.ts) */
+  'room:avatar': (req: { avatar: string } | { selfie: string }, ack: Ack) => void;
   /** Admin: background music volume on the TV screens */
   'room:tv-music': (req: { volume: number }, ack: Ack) => void;
   'room:admin': (req: { playerId: PlayerId; admin: boolean }, ack: Ack) => void;

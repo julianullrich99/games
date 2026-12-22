@@ -17,6 +17,7 @@ import {
   type TeamInfo,
   type Viewer,
 } from '@games/shared';
+import { readSelfie, type Selfie } from './selfies';
 
 /*
  * Rooms and the games running in them. No sockets in here: index.ts tells the manager what
@@ -30,6 +31,8 @@ export interface Player {
   key: string;
   name: string;
   avatar: string;
+  /** The picture behind avatar 'selfie:<id>' */
+  selfie?: Selfie;
   online: boolean;
   /** When the player's last device went away; null while online */
   offlineSince: number | null;
@@ -193,7 +196,7 @@ export class RoomManager {
     if (own) {
       if (namesake && namesake !== own) return fail('name_taken');
       own.name = name;
-      if (isAvatar(rawAvatar)) own.avatar = rawAvatar;
+      if (isAvatar(rawAvatar)) this.pick(own, rawAvatar);
       this.setOnline(room, own, true);
       return { ok: true, code: room.code, playerId: own.id };
     }
@@ -205,7 +208,7 @@ export class RoomManager {
       }
       this.out.log(room.code, 'room', `${name}'s seat was taken over by another device`);
       namesake.key = key;
-      if (isAvatar(rawAvatar)) namesake.avatar = rawAvatar;
+      if (isAvatar(rawAvatar)) this.pick(namesake, rawAvatar);
       this.setOnline(room, namesake, true);
       return { ok: true, code: room.code, playerId: namesake.id };
     }
@@ -245,9 +248,30 @@ export class RoomManager {
     const player = room?.players.find(p => p.id === by);
     if (!room || !player) return fail('not_in_room');
     if (!isAvatar(avatar)) return fail('invalid_avatar');
-    player.avatar = avatar;
+    this.pick(player, avatar);
     this.out.changed(room.code);
     return { ok: true };
+  }
+
+  setSelfie(code: string, by: PlayerId, dataUrl: unknown): Result {
+    const room = this.get(code);
+    const player = room?.players.find(p => p.id === by);
+    if (!room || !player) return fail('not_in_room');
+    const selfie = readSelfie(dataUrl);
+    if (!selfie) return fail('invalid_avatar');
+    player.selfie = selfie;
+    player.avatar = `selfie:${selfie.id}`;
+    this.out.changed(room.code);
+    return { ok: true };
+  }
+
+  /** A player's picture by its random id; gone as soon as the player or the room is */
+  selfie(id: string): Buffer | null {
+    for (const room of this.rooms.values()) {
+      const found = room.players.find(p => p.selfie?.id === id);
+      if (found) return Buffer.from(found.selfie!.data, 'base64');
+    }
+    return null;
   }
 
   setTvMusic(code: string, by: PlayerId, volume: unknown): Result {
@@ -649,7 +673,7 @@ export class RoomManager {
       if (!Array.isArray(room.teams)) room.teams = [];
       if (typeof room.tvMusic !== 'number') room.tvMusic = 0.5;
       for (const p of room.players) {
-        if (!isAvatar(p.avatar)) p.avatar = defaultAvatar(p.name);
+        if (!isAvatar(p.avatar) && !(p.selfie && p.avatar === `selfie:${p.selfie.id}`)) this.pick(p, defaultAvatar(p.name));
         // Saved before ids and tokens were split: the id was the token
         if (typeof p.key !== 'string') p.key = tokenKey(p.id);
         // Online until now: the owners get their minute to come back before anyone takes over
@@ -693,6 +717,11 @@ export class RoomManager {
     const plugin = room.gameId ? this.games.get(room.gameId) : undefined;
     if (!plugin) throw new Error(`unknown game ${room.gameId}`);
     return plugin;
+  }
+
+  private pick(player: Room['players'][number], avatar: string): void {
+    player.avatar = avatar;
+    delete player.selfie;
   }
 
   private newCode(): string {
