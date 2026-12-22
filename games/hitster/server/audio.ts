@@ -124,9 +124,20 @@ export async function pause(room: string): Promise<void> {
   await connect.pause(room, a.deviceId ?? undefined);
 }
 
+/** Title core: no "(…)", "[…]" or " - Remastered" parts, letters and digits only */
+function titleCore(title: string): string {
+  return title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—]\s/)[0]!
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
 function isSameSong(title: string, artists: string[], card: Card): boolean {
   const cardArtists = card.artist.split(',').map(x => x.trim());
-  return artists.some(a => cardArtists.some(c => songKey(title, a) === songKey(card.title, c)));
+  if (artists.some(a => cardArtists.some(c => songKey(title, a) === songKey(card.title, c)))) return true;
+  // Same artist and the same title apart from extras ("Song (English title)", "Song - Live")
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const sameArtist = artists.some(a => cardArtists.some(c => norm(a) === norm(c)));
+  const a = titleCore(title), b = titleCore(card.title);
+  return sameArtist && a.length >= 2 && b.length >= 2 && (a === b || a.startsWith(b) || b.startsWith(a));
 }
 
 /**

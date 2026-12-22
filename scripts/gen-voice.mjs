@@ -13,6 +13,7 @@
  *   --dry        list what would be made, with a rough cost
  *   --prune      delete clips no line uses any more
  *   --out DIR    write somewhere else (to compare voices)
+ *   --game ID    voice another game: games/ID/server/voiceLines.ts exports voiceLines(), clips go to games/ID/voice
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,11 +25,14 @@ import { tsImport } from 'tsx/esm/api';
 try { process.loadEnvFile(new URL("../.env", import.meta.url)); } catch { /* no .env */ }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const out = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : join(root, 'games/spruchreif/voice');
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i < 0 ? fallback : process.argv[i + 1];
 };
+/** --game ID: another game. It exports voiceLines(): { text, mood }[] from games/ID/server/voiceLines.ts */
+const GAME = arg('game', 'spruchreif');
+if (!/^[a-z0-9-]+$/.test(GAME)) throw new Error(`bad --game ${GAME}`);
+const out = arg('out', join(root, `games/${GAME}/voice`));
 const flag = name => process.argv.includes(`--${name}`);
 
 const PROVIDER = arg('provider', 'eleven');
@@ -59,21 +63,29 @@ const STYLE = {
   tease: 'Frech, neckend und schelmisch, als würdest du die Kandidaten liebevoll aufziehen.',
 };
 
-const { allLines, spokenPrompt } = await tsImport('../games/spruchreif/server/lines.ts', import.meta.url);
-const { promptsOf, PACKS } = await tsImport('../games/spruchreif/server/packs.ts', import.meta.url);
 const { voiceKey } = await tsImport('../games/spruchreif/server/voice.ts', import.meta.url);
-const { ROUND_TYPES } = await tsImport('../games/spruchreif/shared/types.ts', import.meta.url);
-
 // Every text with its mood (a text said in two moods keeps the first)
 const wanted = new Map();
-for (const line of allLines()) if (!wanted.has(voiceKey(line.text))) wanted.set(voiceKey(line.text), line);
-// --packs a,b: only these packs' prompts (the others keep whatever clips they have)
-const onlyPacks = arg('packs', null)?.split(',');
-const prompts = promptsOf(onlyPacks ?? PACKS.map(p => p.id));
-for (const type of ROUND_TYPES) {
-  for (const p of prompts[type]) {
-    const text = spokenPrompt(type, p.text);
-    if (!wanted.has(voiceKey(text))) wanted.set(voiceKey(text), { text, mood: 'question' });
+if (GAME === 'spruchreif') {
+  const { allLines, spokenPrompt } = await tsImport('../games/spruchreif/server/lines.ts', import.meta.url);
+  const { promptsOf, PACKS } = await tsImport('../games/spruchreif/server/packs.ts', import.meta.url);
+  const { ROUND_TYPES } = await tsImport('../games/spruchreif/shared/types.ts', import.meta.url);
+
+  for (const line of allLines()) if (!wanted.has(voiceKey(line.text))) wanted.set(voiceKey(line.text), line);
+  // --packs a,b: only these packs' prompts (the others keep whatever clips they have)
+  const onlyPacks = arg('packs', null)?.split(',');
+  const prompts = promptsOf(onlyPacks ?? PACKS.map(p => p.id));
+  for (const type of ROUND_TYPES) {
+    for (const p of prompts[type]) {
+      const text = spokenPrompt(type, p.text);
+      if (!wanted.has(voiceKey(text))) wanted.set(voiceKey(text), { text, mood: 'question' });
+    }
+  }
+} else {
+  const { voiceLines } = await tsImport(`../games/${GAME}/server/voiceLines.ts`, import.meta.url);
+  for (const line of voiceLines()) {
+    if (!TAG[line.mood]) throw new Error(`unknown mood "${line.mood}" for: ${line.text}`);
+    if (!wanted.has(voiceKey(line.text))) wanted.set(voiceKey(line.text), line);
   }
 }
 

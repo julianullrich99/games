@@ -54,6 +54,7 @@ describe('hitster audio (Spotify Connect)', () => {
     for (const now of [
       playing({ trackId: 'single', linkedFromId: 'orig' }),
       playing({ trackId: 'album', title: 'Giorgio - Remastered', artists: ['Giorgio Moroder'] }),
+      playing({ trackId: 'local', title: 'Giorgio (Deutsche Version) [Live]', artists: ['giorgio moroder'] }),
     ]) {
       fake.nowPlaying.mockResolvedValueOnce(now);
       const verdict = audio.verify(room, card);
