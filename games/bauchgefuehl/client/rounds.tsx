@@ -147,7 +147,7 @@ export function WhoScene({ view, props, sound, data }: SceneProps & { data: WhoV
   useEffect(() => { if (beat === 1) sound.sfx('drumroll'); }, [beat, sound]);
   useEffect(() => { if (found && beat === 1) { sound.sfx('stamp'); sound.sfx(right ? 'hit' : 'miss', 0, 220); } }, [found, beat, right, sound]);
   useEffect(() => { if (beat === 2) sound.sfx('points', 3); }, [beat, sound]);
-  const faceEm = guesses.length > 14 ? 2.7 : guesses.length > 8 ? 3.1 : 3.8;
+  const faceEm = guesses.length > 14 ? 2.4 : guesses.length > 8 ? 3.1 : 3.8;
   return (
     <div className={`bg-who ${reveal ? 'is-told' : ''} ${found ? 'is-found' : ''}`}>
       <div className="bg-qzone"><h1 className="bg-question" style={{ fontSize: `${questionEm(data.q)}em` }}>{highlight(data.q, name)}</h1></div>
@@ -162,8 +162,8 @@ export function WhoScene({ view, props, sound, data }: SceneProps & { data: WhoV
       <div className="bg-options">
         {data.options.map((o, i) => (
           <div key={i} className={`bg-option bg-option-${i} ${found && data.answer === i ? 'is-right' : ''} ${found && data.answer !== i ? 'is-wrong' : ''}`}>
-            <Blob icon={o.icon} ink={(['pink', 'yellow', 'blue', 'paper'] as const)[i]} size={7.4} shape={i} />
-            <b style={{ fontSize: `${fit(o.text, 3.4, 18.2, 2, 0.6)}em` }}>{o.text}</b>
+            <Blob icon={o.icon} ink={(['pink', 'yellow', 'blue', 'paper'] as const)[i]} size={reveal ? 5.4 : 7.4} shape={i} />
+            <b style={{ fontSize: `${reveal ? fit(o.text, 2.6, 20, 2, 0.62) : fit(o.text, 3.4, 18.2, 2, 0.6)}em` }}>{o.text}</b>
             <span className="bg-option-faces">
               {guesses.filter(([, g]) => g === i).map(([id], k) => (
                 <Face key={id} view={view} players={players} id={id} size={faceEm} className="bg-fly" style={{ animationDelay: `${0.2 + k * 0.09}s` }}>
