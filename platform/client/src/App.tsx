@@ -11,6 +11,9 @@ const params = new URLSearchParams(window.location.search);
 const tvCode = params.get('tv')?.toUpperCase() ?? null;
 const joinCode = params.get('join')?.toUpperCase() ?? null;
 
+// The big screen always moves, whatever the device says about reduced motion (index.css)
+if (tvCode) document.documentElement.classList.add('is-tv');
+
 /** Drop ?tv= / ?join= from the address bar once used, so a reload does not repeat it */
 function clearParams() {
   if (window.location.search) window.history.replaceState(null, '', window.location.pathname);

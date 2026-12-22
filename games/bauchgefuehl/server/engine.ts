@@ -183,6 +183,7 @@ function enter(s: BgState, ctx: Ctx, phase: Phase, m: Moment): BgState {
   s.phase = phase;
   s.beat = m.beat ?? 0;
   s.beats = m.beats ?? 1;
+  s.phaseAt = ctx.now;
   s.seq += 1;
   s.speech = [];
   s.talkUntil = Math.max(s.talkUntil, ctx.now);

@@ -92,6 +92,8 @@ export interface ClientGame<V = unknown, A = unknown, C = unknown> {
   SettingsSummary?: Component<GameSettingsSummaryProps<C>>;
   /** The game shows its own end screen; the platform then leaves out its ranking */
   ownResult?: boolean;
+  /** The game's phone screen starts at the very top and leaves the right corner (56 px) free for the platform's menu button */
+  ownTop?: boolean;
 }
 
 /** Erases the type parameters for the registry. */

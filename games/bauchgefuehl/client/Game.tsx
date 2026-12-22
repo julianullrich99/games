@@ -1,3 +1,4 @@
+import { useLateSync } from '@games/ui';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { MAX_CLUE, REACTIONS, type BgView, type BlitzView, type RankView, type RoundView, type ScaleView, type WhoView } from '../shared/types';
 import { SCALE_MAX } from '../shared/scoring';
@@ -20,6 +21,8 @@ export default function Game(props: Props) {
   const { sound } = useShowAudio(props, 'phone');
   const [error, setError] = useState<string | null>(null);
   useBody('bg-phone-body');
+  const root = useRef<HTMLDivElement>(null);
+  useLateSync(root, view.phaseAt, props.serverTime);
 
   useEffect(() => {
     if (!error) return;
@@ -42,7 +45,7 @@ export default function Game(props: Props) {
   const key = `${view.round}:${view.step}:${view.phase}:${view.data?.id ?? ''}`;
 
   return (
-    <div className="bg-phone bg-play" data-type={type} data-phase={view.phase}>
+    <div ref={root} className="bg-phone bg-play" data-type={type} data-phase={view.phase}>
       <PhoneTop {...ctx} />
       <main key={key} className="bg-main">
         {view.paused ? (

@@ -5,6 +5,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { avatarArt } from '@games/shared';
 
+export { useLateSync, useStep } from './sync';
+
 const AVATAR_COLORS = ['#ff8a7a', '#ffb27a', '#f5b520', '#6cc9a0', '#5fc4b0', '#8fb8ff', '#a98bf5', '#ff9fd0'];
 
 /** Stable colour per name */

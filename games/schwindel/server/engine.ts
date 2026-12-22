@@ -186,6 +186,7 @@ function hush(s: SwState, ctx: Ctx): void {
 function stage(s: SwState, ctx: Ctx, phase: Phase, beat: number, o: { min?: number; clock?: number; say?: () => void } = {}): SwState {
   s.phase = phase;
   s.beat = beat;
+  s.phaseAt = ctx.now;
   s.seq += 1;
   ctx.cancel(TIMER);
   ctx.cue('phase', 0, { phase, beat, round: s.round });
@@ -448,6 +449,7 @@ function podium(s: SwState, ctx: Ctx, beat: number): SwState {
   ctx.cancel(TIMER);
   s.phase = 'over';
   s.beat = 0;
+  s.phaseAt = ctx.now;
   s.seq += 1;
   s.deadline = s.startsAt = s.phaseMs = null;
   return s;

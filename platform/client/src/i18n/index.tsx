@@ -78,15 +78,17 @@ export function useI18n(): I18n {
   return ctx;
 }
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ big = false }: { big?: boolean }) {
   const { lang, setLang } = useI18n();
   return (
     <div className="flex overflow-hidden rounded-lg bg-night-800 text-xs font-bold">
       {LANGS.map(l => (
         <button
           key={l}
+          type="button"
+          aria-pressed={l === lang}
           onClick={() => setLang(l)}
-          className={`px-2 py-1 uppercase ${l === lang ? 'bg-accent text-ink' : 'text-ink/60'}`}
+          className={`${big ? 'min-h-10 px-4 text-sm' : 'px-2 py-1'} uppercase ${l === lang ? 'bg-accent text-ink' : 'text-ink/60'}`}
         >
           {l}
         </button>

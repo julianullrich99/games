@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLateSync } from '@games/ui';
 import type { Reaction } from '../shared/types';
 import type { BgView } from '../shared/types';
 import { Ronny } from './Ronny';
@@ -50,16 +51,18 @@ function useScene(view: BgView, sound: ShowSound): { shown: BgView; wipe: { n: n
 
 export default function Tv(props: Props) {
   const { view } = props;
+  const root = useRef<HTMLDivElement>(null);
+  useLateSync(root, view.phaseAt, props.serverTime);
   const { sound, talk } = useShowAudio(props, 'tv');
   const { shown, wipe } = useScene(view, sound);
   useBody('bg-tv-body');
   const scene = { view: shown, props, sound };
   const type = shown.plan[shown.round];
-  // The explain cards are what he says: no second copy as a subtitle
-  const cardsTalk = (shown.phase === 'intro' && shown.beat > 0) || shown.phase === 'announce';
+  // The title and explain cards are what he says: no second copy as a subtitle
+  const cardsTalk = shown.phase === 'intro' || shown.phase === 'announce';
 
   return (
-    <div className="bg-tv" data-type={['opening', 'standings', 'ceremony', 'over'].includes(shown.phase) ? 'show' : type} data-phase={shown.phase} data-scene={sceneKey(shown) === 'podium' ? 'podium' : undefined}>
+    <div ref={root} className="bg-tv" data-type={['opening', 'standings', 'ceremony', 'over'].includes(shown.phase) ? 'show' : type} data-phase={shown.phase} data-scene={sceneKey(shown) === 'podium' ? 'podium' : undefined}>
       <div className="bg-backdrop" />
       <div className="bg-stage">
         <div key={sceneKey(shown)} className="bg-scene">
@@ -68,7 +71,7 @@ export default function Tv(props: Props) {
         {!['opening', 'ceremony', 'over'].includes(shown.phase) && <TopRow view={shown} props={props} />}
         <div className="bg-host">
           <Ronny talking={!!talk} />
-          {talk && !cardsTalk && <div key={talk} className="bg-bubble">{talk}</div>}
+          {talk && !cardsTalk && <div key={talk} className="bg-bubble" style={{ maxWidth: bubbleWidth(talk) }}>{talk}</div>}
         </div>
         <DoneRow view={shown} props={props} />
         <Reactions props={props} sound={sound} />
@@ -85,6 +88,12 @@ export default function Tv(props: Props) {
       )}
     </div>
   );
+}
+
+/** Even lines without an empty half: as wide as its text needs in as few lines as fit */
+function bubbleWidth(text: string): string {
+  const lines = Math.ceil(text.length / 44);
+  return `${Math.min(27, (text.length / lines) * 0.57 + 4.4).toFixed(1)}em`;
 }
 
 function Scene(p: SceneProps) {

@@ -109,6 +109,7 @@ export function viewFor(s: SwState, viewer: Viewer): SwView {
     startsAt: s.startsAt,
     deadline: s.deadline,
     phaseMs: s.phaseMs,
+    phaseAt: s.phaseAt,
     paused: s.paused,
     done: doneList(s),
     expected: expected(s, true),

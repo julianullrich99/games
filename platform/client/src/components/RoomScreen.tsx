@@ -3,7 +3,7 @@ import { Crown } from './Crown';
 import { GameIcon } from './GameIcon';
 import type { GameSettingsProps, GameUiProps, PlayerInfo, RoomInfo } from '@games/shared';
 import { clientGame, clientGames } from '../games';
-import { LanguageSwitcher, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
 import { roomClient, type Seat } from '../socket/roomClient';
 import { useRoom } from '../socket/useRoom';
 import { Qr, joinUrl, tvUrl } from './Qr';
@@ -12,10 +12,10 @@ import { torn } from './paper';
 import { Ranking } from './Ranking';
 import { Teams } from './Teams';
 import { useGameListings } from '../useApi';
-import { MuteToggle } from './MuteToggle';
+import { Icon } from './icons';
+import { RoomMenu } from './RoomMenu';
 import { AvatarPicker } from './AvatarPicker';
 import { StartingOverlay } from './StartingOverlay';
-import { MusicToggle } from './MusicToggle';
 import { setMusicAuto } from '../music';
 import { gameAudio } from '../services';
 
@@ -40,31 +40,15 @@ export function RoomScreen() {
 
   const inSettings = settingsOpen && room.status === 'lobby' && !!room.gameId;
 
+  /** The first thing on the page leaves the corner of the menu button free */
+  const ownTop = room.status === 'lobby' || !!clientGame(room.gameId ?? '')?.ownTop;
+
   return (
-    <div className="mx-auto flex min-h-full max-w-2xl flex-col overflow-x-clip px-4 pb-8">
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 border-b-[3px] border-ink bg-night-900/90 px-4 py-3 backdrop-blur">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-lg leading-tight text-gold">{room.gameId ? gameT(room.gameId)('name') : t('app_name')}</div>
-          <div className="font-display text-xs tracking-widest text-ink/60">{room.code}</div>
-        </div>
-        {isAdmin && room.status !== 'lobby' && (
-          <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={toLobby} title={t('back_to_lobby')} aria-label={t('back_to_lobby')}>
-            <span aria-hidden className="sm:hidden">⌂</span><span className="hidden sm:inline">{t('back_to_lobby')}</span>
-          </button>
-        )}
-        <MusicToggle room={room} isAdmin={isAdmin} />
-        <MuteToggle />
-        {/* In a game the header gets crowded on small phones; the language is picked in the lobby */}
-        <div className={room.status !== 'lobby' ? 'hidden shrink-0 sm:block' : 'shrink-0'}><LanguageSwitcher /></div>
-        <button className="btn-ghost btn-small shrink-0 whitespace-nowrap" onClick={leave} title={t('leave')} aria-label={t('leave')}>
-          {room.status !== 'lobby'
-            ? <><span aria-hidden className="sm:hidden">✕</span><span className="hidden sm:inline">{t('leave')}</span></>
-            : t('leave')}
-        </button>
-      </header>
+    <div className={`relative mx-auto flex min-h-full max-w-2xl flex-col overflow-x-clip px-4 pb-8 ${ownTop ? 'pt-4' : 'pt-14'}`}>
+      <RoomMenu room={room} isAdmin={isAdmin} title={room.gameId ? gameT(room.gameId)('name') : t('app_name')} onLobby={toLobby} onLeave={leave} />
 
       {!snap.connected && (
-        <div className="mb-3 rounded-2xl border-[3px] border-ink bg-coral px-4 py-2 text-sm font-bold text-ink">{t('disconnected')}</div>
+        <div className="mb-3 mr-12 rounded-2xl border-[3px] border-ink bg-coral px-4 py-2 text-sm font-bold text-ink">{t('disconnected')}</div>
       )}
 
       {room.status !== 'lobby' ? (
@@ -142,7 +126,7 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn-primary btn-small" onClick={() => void copy()}>{copied ? t('copied') : t('copy_link')}</button>
-          <a className="btn-ghost btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer">📺 {t('open_tv_screen')}</a>
+          <a className="btn-ghost btn-small" href={tvUrl(room.code)} target="_blank" rel="noreferrer"><Icon name="tv" size={18} /> {t('open_tv_screen')}</a>
         </div>
       </BookPage>
 
@@ -156,7 +140,7 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
                 <span className={p.online ? 'animate-bob' : ''} style={{ animationDelay: `${-(i * 0.7) % 2.6}s` }}>
                   <span className={`relative block rounded-full ${own ? 'shadow-[0_0_0_3px_#ffd84a,0_4px_6px_rgba(40,20,30,.45)]' : 'shadow-[0_0_0_3px_#fff,0_4px_6px_rgba(40,20,30,.45)]'}`}>
                     <Avatar name={p.name} avatar={p.avatar} size={52} dim={!p.online} />
-                    {own && <span aria-hidden className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-ink bg-[#ffd84a] text-[11px] leading-none">✏️</span>}
+                    {own && <span aria-hidden className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-ink bg-[#ffd84a] text-ink"><Icon name="pencil" size={12} /></span>}
                   </span>
                 </span>
               );
@@ -173,14 +157,14 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
             })}
           </ul>
           {!pickSeat && seats.length > 0 && (
-            <p className="paper-tag mx-auto mt-3 w-fit px-3 py-1 text-center text-xs font-bold">✏️ {t('avatar_hint')}</p>
+            <p className="paper-tag mx-auto mt-3 flex w-fit items-center gap-1.5 px-3 py-1 text-center text-xs font-bold"><Icon name="pencil" size={13} /> {t('avatar_hint')}</p>
           )}
         </div>
         {pickSeat && (
           <div className="mt-3 animate-pop rounded-xl bg-white p-3 shadow-hard-sm">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="font-display text-lg">{t('pick_avatar')}{seats.length > 1 ? ` · ${pickSeat.name}` : ''}</span>
-              <button type="button" className="btn-ghost btn-small" onClick={() => setPickFor(null)}>✕</button>
+              <button type="button" className="btn-ghost btn-small" aria-label={t('close')} onClick={() => setPickFor(null)}><Icon name="close" size={16} /></button>
             </div>
             <AvatarPicker label={t('pick_avatar')} value={pickSeat.avatar} onPick={a => void roomClient.setAvatar(pickSeat.id, a).then(r => { if (check(r)) setPickFor(null); })} />
           </div>
@@ -250,7 +234,7 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
             </div>
             {game.Settings && (
               <button className="btn-ghost btn-small shrink-0" onClick={onOpenSettings}>
-                ⚙ {isAdmin ? t('settings') : t('show_settings')}
+                <Icon name="sliders" size={17} /> {isAdmin ? t('settings') : t('show_settings')}
               </button>
             )}
           </div>
@@ -271,7 +255,7 @@ function Lobby({ room, seats, isAdmin, onOpenSettings }: {
         >
           {starting
             ? <><span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> {t('starting')}</>
-            : <>▶ {room.gameId ? t('start') : t('choose_game_first')}</>}
+            : <><Icon name="play" size={18} /> {room.gameId ? t('start') : t('choose_game_first')}</>}
         </button>
       ) : room.starting ? (
         <p className="flex items-center justify-center gap-2 rounded-full bg-[#5b4a72] px-4 py-3 text-center font-bold text-white">
@@ -348,7 +332,7 @@ function PlayerRow({ player: p, room, seats, isAdmin, check }: {
               className="btn-ghost btn-small bg-night-600"
               onClick={() => void roomClient.setAdmin(p.id, !admin).then(r => { if (check(r)) setOpen(false); })}
             >
-              {admin ? t('remove_admin') : `👑 ${t('make_admin')}`}
+              {admin ? t('remove_admin') : <><Crown className="h-3 w-4" /> {t('make_admin')}</>}
             </button>
           )}
           {canRemoveLocal ? (
@@ -391,9 +375,9 @@ function SettingsScreen({ room, isAdmin, onClose }: { room: RoomInfo; isAdmin: b
   if (!game?.Settings) return null;
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <button className="btn-ghost btn-small" onClick={onClose}>← {t('back')}</button>
-        <h2 className="flex flex-1 items-center gap-2 truncate text-xl"><GameIcon id={room.gameId!} size={32} /> {t('settings')}</h2>
+      <div className="flex items-center gap-3 pr-11">
+        <button className="btn-ghost btn-small h-9" onClick={onClose} aria-label={t('back')}><Icon name="back" size={18} /></button>
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl"><span className="hidden sm:block"><GameIcon id={room.gameId!} size={32} /></span> <span className="truncate">{t('settings')}</span></h2>
         <button className="btn-primary btn-small" onClick={onClose}>{t('done')}</button>
       </div>
       {!isAdmin && <div className="rounded-xl bg-night-800 px-4 py-2 text-sm text-ink/60">{t('settings_read_only')}</div>}
@@ -507,7 +491,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
   return (
     <div className="flex flex-col gap-4">
       {seats.length > 1 && (
-        <div className="flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${game.ownTop ? 'pr-12' : ''}`}>
           {seats.map(s => (
             <button
               key={s.id}
@@ -524,7 +508,7 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
 
       {coverName ? (
         <button onClick={() => setCover(null)} className="card flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
-          <span className="text-6xl">📱</span>
+          <Icon name="phone" size={64} />
           <span className="text-2xl font-bold">{t('pass_to', { name: coverName })}</span>
           <span className="btn-primary mt-2">{t('your_turn')} – {coverName}</span>
         </button>
@@ -542,8 +526,8 @@ function GameStage({ room, seats, isAdmin }: { room: RoomInfo; seats: Seat[]; is
                 // Same game, same settings, straight back in
                 roomClient.endGame();
                 void roomClient.start();
-              }}>↻ {t('play_again_same')}</button>
-              <button className="btn-ghost py-3" onClick={() => roomClient.endGame()}>⌂ {t('play_again')}</button>
+              }}><Icon name="replay" /> {t('play_again_same')}</button>
+              <button className="btn-ghost py-3" onClick={() => roomClient.endGame()}><Icon name="home" /> {t('play_again')}</button>
             </div>
           )}
           <TakeOverSeats room={room} seats={seats} />

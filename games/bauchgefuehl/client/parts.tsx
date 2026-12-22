@@ -30,14 +30,7 @@ export function useNow(serverTime: () => number, everyMs = 100): number {
 }
 
 /** Turns true `ms` after `key` changed: the steps inside one moment of the show */
-export function useAfter(ms: number, key: unknown): boolean {
-  const [done, setDone] = useState<unknown>(undefined);
-  useEffect(() => {
-    const id = setTimeout(() => setDone(key), ms);
-    return () => clearTimeout(id);
-  }, [ms, key]);
-  return done === key;
-}
+export { useStep as useAfter } from '@games/ui';
 
 /** Time of an input phase: seconds left and the share of it (the clock waits for Ronny) */
 export function timeLeft(view: BgView, now: number): { s: number; share: number } | null {

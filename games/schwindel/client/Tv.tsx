@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLateSync, useStep } from '@games/ui';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FINALE_FACTOR, POINTS, SECONDS, type CluelessView, type ExpertView, type LiesView, type SwView } from '../shared/types';
 import { Face, Heads, Polaroid, Shower, Stamp, art, clockOf, fitName, listNames, nameOf, rank, stepOf, typeOf, useNoirBody, useNow, type Props } from './parts';
 import { useAudio, useTalk } from './useAudio';
@@ -16,13 +17,15 @@ const LETTERS = ['A', 'B', 'C'];
 
 export default function Tv(props: Props) {
   const { view } = props;
+  const root = useRef<HTMLDivElement>(null);
+  useLateSync(root, view.phaseAt, props.serverTime);
   const sound = useAudio(props, 'tv');
   const talk = useTalk(sound);
   useNoirBody();
 
   const scene = sceneOf(view);
   return (
-    <div className="sw-tv">
+    <div ref={root} className="sw-tv">
       <Backdrop view={view} />
       <div className="sw-box">
         <Header {...props} />
@@ -611,8 +614,7 @@ function TalkBar({ view, serverTime }: Props) {
 // ── Standings: the photos swap places ───────────────────────────────────────
 
 function Standings({ view, players, t }: Props) {
-  const [after, setAfter] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setAfter(true), 1900); return () => clearTimeout(id); }, []);
+  const after = useStep(1900, view.round);
   const gains = view.gains ?? {};
   const before = rank(view, view.scores);
   const total = Object.fromEntries(view.players.map(p => [p.id, (view.scores[p.id] ?? 0) + (gains[p.id] ?? 0)]));

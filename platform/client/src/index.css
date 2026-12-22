@@ -56,8 +56,8 @@ body {
   100% { opacity: 0.9; transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .confetti-piece, .animate-splash { animation: none !important; display: none; }
-  .animate-bob, .animate-wiggle, .animate-pop { animation: none !important; }
+  html:not(.is-tv) :is(.confetti-piece, .animate-splash) { animation: none !important; display: none; }
+  html:not(.is-tv) :is(.animate-bob, .animate-wiggle, .animate-pop) { animation: none !important; }
 }
 
 /* Host character (components/Host.tsx) */
@@ -83,5 +83,8 @@ body.book-table { background: radial-gradient(ellipse 120% 70% at 50% 0%, #7a2e5
 .ribbon { clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); filter: drop-shadow(0 0.35cqw 0.2cqw rgba(80, 60, 40, 0.35)); }
 .ribbon-l { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 2.4cqw 50%); filter: drop-shadow(0 0.3cqw 0.2cqw rgba(80, 60, 40, 0.3)); }
 @media (prefers-reduced-motion: reduce) {
-  .host-talk, .host-blink { animation: none !important; }
+  html:not(.is-tv) :is(.host-talk, .host-blink) { animation: none !important; }
 }
+
+.room-sheet { animation: room-sheet 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); background-image: var(--paper-noise); }
+@keyframes room-sheet { from { transform: translateY(40%); } }

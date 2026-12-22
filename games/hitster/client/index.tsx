@@ -11,6 +11,7 @@ const game: ClientGame<HitsterView, HitsterAction, HitsterConfig> = {
   Settings: lazy(() => import('./Settings')),
   SettingsSummary: lazy(() => import('./Settings').then(m => ({ default: m.SettingsSummary }))),
   ownResult: true,
+  ownTop: true,
 };
 
 export default game;

@@ -173,16 +173,18 @@
 @keyframes hx-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .hx *, .hx *::before, .hx *::after { animation: none !important; transition: none !important; }
+  html:not(.is-tv) .hx *, html:not(.is-tv) .hx *::before, html:not(.is-tv) .hx *::after { animation: none !important; transition: none !important; }
 }
 
 /* On the phone the whole page is the poster (no card with a frame around the game) */
-html:has(body.hx-show), body.hx-show {
+body.hx-show { background: #ff9d7c !important; }
+/* A layer of its own: a page background would end or repeat where the content is taller than the screen */
+body.hx-show::before {
+  content: ''; position: fixed; inset: -6% 0; z-index: -1; /* the poster's own paper edge stays outside */
   background:
     radial-gradient(ellipse at 50% 0%, rgba(255, 243, 223, 0.35), transparent 60%),
     linear-gradient(180deg, rgba(255, 196, 120, 0.45), rgba(255, 143, 166, 0.55)),
     url(/art/hitster/bg.webp) 30% 40% / cover,
-    linear-gradient(180deg, #ffb36b, #ff8fa6) !important;
-  min-height: 100%;
+    linear-gradient(180deg, #ffb36b, #ff8fa6);
 }
 body.hx-show .hx-scene { background: none; box-shadow: none; border-radius: 0; padding: 0; }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { GameIcon } from './GameIcon';
 import { setMusicAuto } from '../music';
+import { Icon } from './icons';
 import { MusicToggle } from './MusicToggle';
 import { LanguageSwitcher, useI18n } from '../i18n';
 import { lastRoom, roomClient, saveAvatar, saveName, savedAvatar, savedName } from '../socket/roomClient';
@@ -105,7 +106,7 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
       </div>
 
       <button className="btn-primary w-full py-4 text-lg" disabled={busy} onClick={create}>
-        ✨ {t('create_lobby')}
+        <Icon name="sparkle" size={18} /> {t('create_lobby')}
       </button>
 
       {saved && (
@@ -141,7 +142,7 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
                   </button>
                   <a href={`/?tv=${encodeURIComponent(r.code)}`} title={t('open_tv')} aria-label={`${t('open_tv')} ${r.code}`}
                     className="flex shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-ink bg-night-700 px-3 text-2xl shadow-hard-sm transition hover:bg-night-600 active:translate-y-[2px] active:shadow-none">
-                    📺<span className="text-[10px] font-bold uppercase tracking-wide text-ink/60">TV</span>
+                    <Icon name="tv" size={18} className="inline align-[-3px]" /><span className="text-[10px] font-bold uppercase tracking-wide text-ink/60">TV</span>
                   </a>
                 </li>
               );
@@ -167,7 +168,7 @@ export function EntryPage({ initialCode, onEntered }: { initialCode: string; onE
       </form>
 
       <form className="card" onSubmit={openTv}>
-        <h2 className="text-lg font-bold">📺 {t('tv_title')}</h2>
+        <h2 className="text-lg font-bold"><Icon name="tv" size={18} className="inline align-[-3px]" /> {t('tv_title')}</h2>
         <p className="mb-3 text-sm text-ink/60">{t('tv_hint')}</p>
         <div className="flex gap-2">
           <input

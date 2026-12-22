@@ -246,6 +246,8 @@ export interface SwState {
   /** … and ends here */
   deadline: number | null;
   phaseMs: number | null;
+  /** Server time this phase or beat began (missing in rooms saved before) */
+  phaseAt?: number;
   /** Timer generation: stale ticks are ignored */
   seq: number;
   paused: { reason: 'host' | 'players'; remaining: number | null } | null;
@@ -384,6 +386,8 @@ export interface SwView {
   startsAt: number | null;
   deadline: number | null;
   phaseMs: number | null;
+  /** Server time this phase or beat began (missing in rooms saved before) */
+  phaseAt?: number;
   paused: SwState['paused'];
   done: PlayerId[];
   expected: PlayerId[];

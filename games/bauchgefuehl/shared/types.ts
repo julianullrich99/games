@@ -214,6 +214,8 @@ export interface BgState {
   /** Step within a phase that shows things one after the other */
   beat: number;
   beats: number;
+  /** Server time this phase or beat began (missing in rooms saved before) */
+  phaseAt?: number;
   announce: Announcement | null;
   deadline: number | null;
   phaseMs: number | null;
@@ -334,6 +336,7 @@ export interface BgView {
   phase: Phase;
   beat: number;
   beats: number;
+  phaseAt?: number;
   announce: Announcement | null;
   deadline: number | null;
   clockFrom: number | null;

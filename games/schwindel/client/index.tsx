@@ -13,6 +13,7 @@ const game: ClientGame<SwView, SwAction, SwConfig> = {
   Settings: lazy(() => import('./Settings')),
   SettingsSummary: lazy(() => import('./Settings').then(m => ({ default: m.SettingsSummary }))),
   ownResult: true,
+  ownTop: true,
 };
 
 export default game;

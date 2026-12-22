@@ -12,6 +12,7 @@ import { useRoom } from '../socket/useRoom';
 import { Qr, joinUrl } from './Qr';
 import { torn } from './paper';
 import { Ranking } from './Ranking';
+import { Icon } from './icons';
 import { MuteToggle } from './MuteToggle';
 import { MusicToggle } from './MusicToggle';
 import { setMusicAuto, setMusicVolumeOverride } from '../music';
@@ -41,6 +42,11 @@ export function TvScreen({ code }: { code: string }) {
       window.removeEventListener('keydown', done);
     };
   }, []);
+  // What this TV can do, for "it doesn't move on my TV": some report reduced motion
+  useEffect(() => {
+    if (!snap.room) return;
+    roomClient.log('tv', `${innerWidth}x${innerHeight}@${devicePixelRatio} reducedMotion=${matchMedia('(prefers-reduced-motion: reduce)').matches} ${navigator.userAgent}`);
+  }, [!snap.room]); // eslint-disable-line react-hooks/exhaustive-deps
   const game = room?.gameId ? clientGame(room.gameId) : undefined;
   const gt = useMemo(() => gameT(room?.gameId ?? ''), [gameT, room?.gameId]);
 
@@ -63,7 +69,7 @@ export function TvScreen({ code }: { code: string }) {
         </div>
         {needsTap && (
           <button className="btn-primary absolute left-1/2 top-4 z-20 -translate-x-1/2 text-base" onClick={() => setNeedsTap(false)}>
-            🔊 {t('tv_tap_for_sound')}
+            <Icon name="sound" size={20} /> {t('tv_tap_for_sound')}
           </button>
         )}
         {!snap.connected && <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-xl border-[3px] border-ink bg-coral px-4 py-2 font-bold text-ink">{t('disconnected')}</div>}
@@ -90,7 +96,7 @@ export function TvScreen({ code }: { code: string }) {
 
       {needsTap && (
         <button className="btn-primary fixed bottom-4 left-1/2 z-40 -translate-x-1/2 text-base" onClick={() => setNeedsTap(false)}>
-          🔊 {t('tv_tap_for_sound')}
+          <Icon name="sound" size={20} /> {t('tv_tap_for_sound')}
         </button>
       )}
 

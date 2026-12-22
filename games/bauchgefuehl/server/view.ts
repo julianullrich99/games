@@ -75,6 +75,7 @@ export function viewFor(s: BgState, viewer: Viewer): BgView {
     phase: s.phase,
     beat: s.beat,
     beats: s.beats,
+    phaseAt: s.phaseAt,
     announce: s.announce,
     deadline: s.paused ? null : s.deadline,
     clockFrom: s.paused ? null : s.clockFrom,

@@ -1,3 +1,4 @@
+import { useLateSync } from '@games/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACTIVE_PHASES, MAX_STATEMENT, NO_IDEA, POINTS, FINALE_FACTOR, STATEMENTS, type CluelessView, type ExpertView, type LiesView, type SwAction } from '../shared/types';
 import { Face, Polaroid, Shower, Stamp, art, clockOf, fitName, isIn, listNames, nameOf, rank, stepOf, typeOf, useNoirBody, useNow, type Props } from './parts';
@@ -19,6 +20,8 @@ export default function Game(props: Props) {
   const sound = useAudio(props, 'phone');
   const [error, setError] = useState<string | null>(null);
   useNoirBody();
+  const root = useRef<HTMLDivElement>(null);
+  useLateSync(root, view.phaseAt, props.serverTime);
   useEffect(() => setError(null), [view.round, view.phase, view.beat]);
 
   const mine = isIn(view, me) && view.expected.includes(me);
@@ -46,7 +49,7 @@ export default function Game(props: Props) {
   const p: P = { ...props, send, sound };
 
   return (
-    <div className="swp">
+    <div ref={root} className="swp">
       {ACTIVE_PHASES.includes(view.phase) && <Timer {...p} />}
       {view.paused && <div className="swp-error" style={{ background: '#26365a' }}>{view.paused.reason === 'players' ? t('paused_players') : t('paused')}</div>}
       {error && <div className="swp-error" role="alert">{error}</div>}

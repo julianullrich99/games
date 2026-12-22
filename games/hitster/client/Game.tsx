@@ -76,7 +76,7 @@ export default function Game(props: Props) {
   const tokens = view.config.tokensEnabled;
 
   const header = (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-between gap-2 pr-11">
       <span className="hx-display hx-poster-text text-3xl">hitster<span style={{ color: 'var(--sun)' }}>.</span></span>
       <span className="flex items-center gap-2">
         {canChangeAudio && (
