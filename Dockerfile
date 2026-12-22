@@ -16,6 +16,9 @@ COPY --from=build /app/games/spruchreif/music ./games/spruchreif/music
 # The same for Bauchgefühl
 COPY --from=build /app/games/bauchgefuehl/voice ./games/bauchgefuehl/voice
 COPY --from=build /app/games/bauchgefuehl/music ./games/bauchgefuehl/music
+# Schwindel's moderator and music
+COPY --from=build /app/games/schwindel/voice ./games/schwindel/voice
+COPY --from=build /app/games/schwindel/music ./games/schwindel/music
 RUN mkdir -p /app/state && chown node:node /app/state
 USER node
 EXPOSE 8080

@@ -1,0 +1,221 @@
+{
+ "id": "weihnachten",
+ "name": "Weihnachten",
+ "description": "Glühwein, Lametta und verdächtige Geschenke.",
+ "ageRating": 0,
+ "language": "de",
+ "words": [
+  {
+   "name": "Unterm Weihnachtsbaum",
+   "words": [
+    "Geschenkpapier",
+    "Krippe",
+    "Christbaumkugel",
+    "Lametta",
+    "Lichterkette",
+    "Tannennadeln",
+    "Blockflöte",
+    "Modelleisenbahn",
+    "Umtauschbeleg",
+    "Christbaumständer"
+   ]
+  },
+  {
+   "name": "Auf dem Weihnachtsmarkt",
+   "words": [
+    "Glühwein",
+    "Gebrannte Mandeln",
+    "Bratapfel",
+    "Karussell",
+    "Posaunenchor",
+    "Holzspielzeug",
+    "Reibekuchen",
+    "Glühweintasse",
+    "Taschendieb",
+    "Handschuhe"
+   ]
+  },
+  {
+   "name": "In der Weihnachtsbäckerei",
+   "words": [
+    "Zimtstern",
+    "Nudelholz",
+    "Puderzucker",
+    "Vanillekipferl",
+    "Ausstechform",
+    "Lebkuchen",
+    "Marzipan",
+    "Backblech",
+    "Schokoguss",
+    "Teigschüssel"
+   ]
+  },
+  {
+   "name": "Im Winter",
+   "words": [
+    "Schneemann",
+    "Eiszapfen",
+    "Schlitten",
+    "Thermounterwäsche",
+    "Eiskratzer",
+    "Schneeballschlacht",
+    "Winterreifen",
+    "Wärmflasche",
+    "Skilift",
+    "Streusalz"
+   ]
+  },
+  {
+   "name": "Am Nordpol",
+   "words": [
+    "Rentier",
+    "Weihnachtsmann",
+    "Wichtel",
+    "Wunschzettel",
+    "Eisbär",
+    "Iglu",
+    "Geschenkesack",
+    "Polarlicht",
+    "Rauschebart",
+    "Schneesturm"
+   ]
+  },
+  {
+   "name": "An Heiligabend",
+   "words": [
+    "Bescherung",
+    "Würstchen",
+    "Gänsebraten",
+    "Kirche",
+    "Familienstreit",
+    "Weihnachtslied",
+    "Christkind",
+    "Kerzenschein",
+    "Festtagsbauch",
+    "Verdauungsschnaps"
+   ]
+  }
+ ],
+ "topics": [
+  {
+   "name": "Weihnachten",
+   "hint": "Bräuche, Pannen, Familienfeiern"
+  },
+  {
+   "name": "Schlimmstes Geschenk",
+   "hint": "Bekommen, verschenkt, umgetauscht"
+  },
+  {
+   "name": "Plätzchen",
+   "hint": "Backen, Naschen, Verbrennen"
+  },
+  {
+   "name": "Winter",
+   "hint": "Schnee, Stürze, kalte Füße"
+  },
+  {
+   "name": "Heiligabend",
+   "hint": "Singen, Streiten, Schlemmen"
+  },
+  {
+   "name": "Silvester",
+   "hint": "Vorsätze, Raketen, verschlafene Mitternacht"
+  },
+  {
+   "name": "Wunschzettel",
+   "hint": "Was du dir einmal gewünscht hast"
+  },
+  {
+   "name": "Weihnachtsfeier",
+   "hint": "Kollegen, Wichteln, Punsch"
+  },
+  {
+   "name": "Auf Skiern",
+   "hint": "Oder auf dem Hosenboden"
+  }
+ ],
+ "terms": [
+  "Lamettaentwirrung",
+  "Plätzchenbruchversicherung",
+  "Glühweinpegelstand",
+  "Rentiertankstelle",
+  "Adventskalendervorgriff",
+  "Geschenkpapierreißfestigkeit",
+  "Weihnachtsmannmindestlohn",
+  "Tannennadelinventur",
+  "Lebkuchenhausmakler",
+  "Wunschzettelübersetzer",
+  "Schlittenhauptuntersuchung",
+  "Gänsebratenkoma",
+  "Kaminweitenberatung",
+  "Geschenksockenüberschuss",
+  "Bescherungslampenfieber",
+  "Engelshaarshampoo",
+  "Schneekugelwetterdienst",
+  "Zimtsternastronomie",
+  "Rentiernasenbeleuchtung",
+  "Krippenparkordnung"
+ ],
+ "smuggle": [
+  "Rentier",
+  "Schneeschieber",
+  "Glühwein",
+  "Lametta",
+  "Wollsocken",
+  "Tannenbaum",
+  "Weihnachtsgans",
+  "Puderzucker",
+  "Schneeball",
+  "Christkind",
+  "Lichterkette",
+  "Zimtstern",
+  "Schlittenhund",
+  "Adventskranz",
+  "Kaminkehrer",
+  "Marzipan",
+  "Wunschzettel",
+  "Nussknacker",
+  "Eiszapfen",
+  "Handschuh",
+  "Blockflötenkonzert",
+  "Rotkohl",
+  "Geschenkband",
+  "Weihnachtsmarkt",
+  "Engel",
+  "Stiefel",
+  "Lebkuchen",
+  "Glatteis",
+  "Räucherstäbchen",
+  "Skihose",
+  "Kerzenwachs",
+  "Wichtel",
+  "Streusalz",
+  "Krippe",
+  "Raclette",
+  "Silvesterrakete",
+  "Ohrenschützer",
+  "Bratapfel",
+  "Spekulatius",
+  "Umtausch",
+  "Schneeflocke",
+  "Kirchenglocke",
+  "Kinderpunsch",
+  "Pelzmantel",
+  "Tannenzapfen",
+  "Feuerzangenbowle",
+  "Sternsinger",
+  "Weihnachtskarte",
+  "Rodelbahn",
+  "Wärmflasche",
+  "Festessen",
+  "Nikolaus",
+  "Walnuss",
+  "Eisbär",
+  "Kartoffelklöße",
+  "Orangenschale",
+  "Wollschal",
+  "Schwibbogen",
+  "Fondue",
+  "Backblech"
+ ]
+}

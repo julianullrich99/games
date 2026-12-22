@@ -13,6 +13,7 @@
     "@games/bauchgefuehl": "*",
     "@games/estimate": "*",
     "@games/hitster": "*",
+    "@games/schwindel": "*",
     "@games/shared": "*",
     "@games/spruchreif": "*",
     "@games/ui": "*",
