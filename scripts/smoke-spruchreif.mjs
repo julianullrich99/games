@@ -69,6 +69,7 @@ const all = [anna, ben, cleo];
 const players = () => [anna, ben, cleo, dana];
 const byId = id => players().find(c => c.id === id);
 const phase = () => tv.view?.phase;
+const at = c => `${c.view?.round}:${c.view?.step}:${c.view?.phase}:${c.view?.data?.current?.duelId ?? ''}:${c.view?.data?.who?.index ?? ''}`;
 const key = () => `${tv.view?.round}:${tv.view?.step}:${tv.view?.phase}:${tv.view?.data?.current?.duelId ?? ''}:${tv.view?.data?.who?.index ?? ''}:${tv.view?.data?.revealed ?? ''}`;
 /** Host presses "next" and we wait until the phase moved on */
 async function hostNext(what) {
@@ -86,6 +87,8 @@ async function playShow(game) {
   let herdDone = 0;
 
   while (phase() !== 'over') {
+    // The TV hears a moment earlier than the phones: judge only when everybody is there
+    await until(() => players().every(c => !c.s.connected || at(c) === at(tv)), 'phones follow the TV');
     const v = tv.view;
     const d = v.data;
     const type = v.rounds[v.round]?.type;
