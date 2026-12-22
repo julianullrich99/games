@@ -19,7 +19,6 @@ import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(HERE, '../../games/spruchreif/music');
 const SR = 44100;
 const PAD = 0.25;
 const KBPS = { base: 96, rhythm: 80, urgency: 64 };
@@ -31,6 +30,12 @@ const args = process.argv.slice(2);
 const pi = args.indexOf('--preview');
 const previewDir = pi >= 0 ? resolve(args[pi + 1]) : null;
 if (pi >= 0) args.splice(pi, 2);
+// --game ID: patterns-ID.mjs → games/ID/music (default: Spruchreif, patterns.mjs)
+const gi = args.indexOf('--game');
+const GAME = gi >= 0 ? args.splice(gi, 2)[1] : 'spruchreif';
+if (!/^[a-z0-9-]+$/.test(GAME)) throw new Error(`bad --game ${GAME}`);
+const PATTERNS = GAME === 'spruchreif' ? './patterns.mjs' : `./patterns-${GAME}.mjs`;
+const OUT = resolve(HERE, `../../games/${GAME}/music`);
 
 function chromePath() {
   if (process.env.CHROME) return process.env.CHROME;
@@ -43,7 +48,7 @@ function chromePath() {
 }
 
 const ENTRY = `
-import { TRACKS } from './patterns.mjs';
+import { TRACKS } from '${PATTERNS}';
 import { setAudioContext, registerSynthSounds, initAudio, superdough, resetGlobalEffects, setSuperdoughAudioController } from 'superdough';
 
 const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };

@@ -12,6 +12,7 @@
     "@fontsource/lilita-one": "^5.3.1",
     "@games/estimate": "*",
     "@games/hitster": "*",
+    "@games/schwindel": "*",
     "@games/shared": "*",
     "@games/spruchreif": "*",
     "@games/ui": "*",

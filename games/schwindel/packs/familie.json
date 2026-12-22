@@ -1,0 +1,380 @@
+{
+ "id": "familie",
+ "name": "Familie",
+ "description": "Für Groß und Klein: Märchen, Schule, Bettmonster.",
+ "ageRating": 0,
+ "language": "de",
+ "words": [
+  {
+   "name": "Im Märchen",
+   "words": [
+    "Froschkönig",
+    "Hexe",
+    "Drache",
+    "Glasschuh",
+    "Wolf",
+    "Zauberspiegel",
+    "Dornröschen",
+    "Prinz",
+    "Rapunzel",
+    "Lebkuchenhaus"
+   ]
+  },
+  {
+   "name": "In der Schule",
+   "words": [
+    "Tafel",
+    "Hausaufgaben",
+    "Schulranzen",
+    "Pausenbrot",
+    "Sportunterricht",
+    "Spickzettel",
+    "Zeugnis",
+    "Klassenfahrt",
+    "Radiergummi",
+    "Direktor"
+   ]
+  },
+  {
+   "name": "Auf dem Bauernhof",
+   "words": [
+    "Traktor",
+    "Kuh",
+    "Misthaufen",
+    "Hühnerstall",
+    "Gummistiefel",
+    "Heuballen",
+    "Schwein",
+    "Hofhund",
+    "Scheune",
+    "Schaf"
+   ]
+  },
+  {
+   "name": "Im Weltall",
+   "words": [
+    "Rakete",
+    "Mond",
+    "Außerirdischer",
+    "Astronaut",
+    "Schwarzes Loch",
+    "Raumstation",
+    "Sternschnuppe",
+    "Saturn",
+    "Satellit",
+    "Schwerelosigkeit"
+   ]
+  },
+  {
+   "name": "Im Kinderzimmer",
+   "words": [
+    "Kuscheltier",
+    "Hochbett",
+    "Bauklötze",
+    "Puppenhaus",
+    "Nachtlicht",
+    "Spielzeugkiste",
+    "Seifenblasen",
+    "Murmel",
+    "Kreisel",
+    "Malbuch"
+   ]
+  },
+  {
+   "name": "Im Schwimmbad",
+   "words": [
+    "Sprungturm",
+    "Pommes",
+    "Chlor",
+    "Schwimmflügel",
+    "Wasserrutsche",
+    "Bademeister",
+    "Taucherbrille",
+    "Umkleidekabine",
+    "Arschbombe",
+    "Badekappe"
+   ]
+  },
+  {
+   "name": "Im Zirkus",
+   "words": [
+    "Clown",
+    "Manege",
+    "Zauberer",
+    "Trapez",
+    "Popcorn",
+    "Jongleur",
+    "Zylinder",
+    "Seiltänzerin",
+    "Zirkuszelt",
+    "Kanone"
+   ]
+  },
+  {
+   "name": "Auf dem Kindergeburtstag",
+   "words": [
+    "Topfschlagen",
+    "Geschenk",
+    "Luftballon",
+    "Kerze",
+    "Schokokuchen",
+    "Schatzsuche",
+    "Gummibärchen",
+    "Partyhut",
+    "Konfetti",
+    "Verstecken"
+   ]
+  },
+  {
+   "name": "Im Wald",
+   "words": [
+    "Eichhörnchen",
+    "Pilz",
+    "Wildschwein",
+    "Tannenzapfen",
+    "Specht",
+    "Ameisenhaufen",
+    "Baumhaus",
+    "Zecke",
+    "Förster",
+    "Uhu"
+   ]
+  },
+  {
+   "name": "Fahrzeuge",
+   "words": [
+    "Müllauto",
+    "Feuerwehrauto",
+    "U-Boot",
+    "Bagger",
+    "Tretroller",
+    "Heißluftballon",
+    "Hubschrauber",
+    "Straßenbahn",
+    "Kutsche",
+    "Einrad"
+   ]
+  },
+  {
+   "name": "Beim Frühstück",
+   "words": [
+    "Müsli",
+    "Schokocreme",
+    "Frühstücksei",
+    "Brötchen",
+    "Marmelade",
+    "Toast",
+    "Orangensaft",
+    "Honig",
+    "Käsescheibe",
+    "Krümel"
+   ]
+  }
+ ],
+ "topics": [
+  {
+   "name": "Haustiere",
+   "hint": "Echte, erträumte, entlaufene"
+  },
+  {
+   "name": "Lieblingsessen",
+   "hint": "Was du liebst und was du heimlich wegwirfst"
+  },
+  {
+   "name": "Ferien",
+   "hint": "Oma, Meer, Regen, Langeweile"
+  },
+  {
+   "name": "Quatsch gemacht",
+   "hint": "Streiche und Dummheiten"
+  },
+  {
+   "name": "Superkräfte",
+   "hint": "Was du besonders gut kannst"
+  },
+  {
+   "name": "Im Bett",
+   "hint": "Träume, Monster, Kuscheltiere"
+  },
+  {
+   "name": "Auf dem Spielplatz",
+   "hint": "Stürze, Freunde, Mutproben"
+  },
+  {
+   "name": "Geburtstag",
+   "hint": "Torten, Gäste, Geschenke"
+  },
+  {
+   "name": "Wenn ich groß bin",
+   "hint": "Pläne und Berufe, auch von früher"
+  },
+  {
+   "name": "Kaputt gemacht",
+   "hint": "Vasen, Fenster, Lieblingstassen"
+  },
+  {
+   "name": "Mutig",
+   "hint": "Wo du dich etwas getraut hast"
+  },
+  {
+   "name": "Sammeln",
+   "hint": "Steine, Karten, Staub"
+  },
+  {
+   "name": "In der Schule",
+   "hint": "Fächer, Pausen, Lehrer"
+  },
+  {
+   "name": "Oma und Opa",
+   "hint": "Geschichten, Sprüche, Regeln"
+  },
+  {
+   "name": "Süßigkeiten",
+   "hint": "Lieblinge, Verstecke, Bauchweh"
+  },
+  {
+   "name": "Im Wasser",
+   "hint": "Schwimmbad, See, Badewanne"
+  }
+ ],
+ "terms": [
+  "Einhornführerschein",
+  "Puddinghautvermessung",
+  "Kuscheltierkrankenkasse",
+  "Bettmonstervertrag",
+  "Pupsgeräuscharchiv",
+  "Schulranzengewichtheben",
+  "Hausaufgabenverdunstung",
+  "Spaghettilängenmessung",
+  "Dinosaurierfriseur",
+  "Zahnfeegewerkschaft",
+  "Gummistiefelaquarium",
+  "Pfannkuchenwendediplom",
+  "Drachenzahnspange",
+  "Regenwurmrennbahn",
+  "Kakaohautpolizei",
+  "Luftballonfahrschule",
+  "Marienkäferpunktezähler",
+  "Popcornwettervorhersage",
+  "Sandburgenbauamt",
+  "Zauberstabladegerät",
+  "Kitzelschutzweste",
+  "Nasenbohrverordnung",
+  "Piratenschwimmkurs",
+  "Schneckenblitzer",
+  "Rülpsdolmetscher",
+  "Ritterrüstungswaschanlage",
+  "Kissenburgbaugenehmigung",
+  "Badewannenkapitänspatent",
+  "Keksdosenalarmanlage",
+  "Purzelbaumschule",
+  "Wackelpuddingstatik",
+  "Eisbärensonnencreme",
+  "Murmeltierwecker",
+  "Gespensterwaschmaschine",
+  "Seifenblasenparkplatz",
+  "Krokodilzahnarzt"
+ ],
+ "smuggle": [
+  "Dinosaurier",
+  "Kuscheltier",
+  "Schultüte",
+  "Eiswürfel",
+  "Prinzessin",
+  "Fußballtor",
+  "Pfannkuchen",
+  "Rakete",
+  "Marienkäfer",
+  "Seifenblase",
+  "Roboter",
+  "Himbeereis",
+  "Hüpfburg",
+  "Zauberstab",
+  "Schneemann",
+  "Taschengeld",
+  "Baumhaus",
+  "Krümelmonster",
+  "Badeente",
+  "Stinkesocke",
+  "Igel",
+  "Pausenbrot",
+  "Schmetterling",
+  "Kitzeln",
+  "Gespenst",
+  "Nudelsuppe",
+  "Einhorn",
+  "Purzelbaum",
+  "Gummibärchen",
+  "Turnbeutel",
+  "Räuberhöhle",
+  "Milchreis",
+  "Radiergummi",
+  "Feuerwehr",
+  "Planschbecken",
+  "Spinne",
+  "Luftballon",
+  "Ritterrüstung",
+  "Honigbrot",
+  "Wackelzahn",
+  "Delfin",
+  "Murmel",
+  "Kakao",
+  "Schatzkarte",
+  "Hausaufgaben",
+  "Regenbogen",
+  "Pudding",
+  "Tretroller",
+  "Zahnbürste",
+  "Hexenbesen",
+  "Kreide",
+  "Frosch",
+  "Bagger",
+  "Schnuller",
+  "Popcorn",
+  "Teddybär",
+  "Schlammpfütze",
+  "Sockenloch",
+  "Drachen",
+  "Lagerfeuer",
+  "Kirschkuchen",
+  "Buntstift",
+  "Affe",
+  "Schaukel",
+  "Müllauto",
+  "Pupskissen",
+  "Käsebrot",
+  "Seeräuber",
+  "Bauernhof",
+  "Pflaster",
+  "Wolke",
+  "Trillerpfeife",
+  "Pinguin",
+  "Kissenschlacht",
+  "Zwerg",
+  "Schokolade",
+  "Sandkuchen",
+  "Fledermaus",
+  "Rutschbahn",
+  "Klebstoff",
+  "Osterhase",
+  "Astronaut",
+  "Wassereis",
+  "Kinderwagen",
+  "Kürbis",
+  "Puppenküche",
+  "Nachttisch",
+  "Pony",
+  "Schluckauf",
+  "Zirkusclown",
+  "Knete",
+  "Spielplatz",
+  "Ameisenhaufen",
+  "Mütze",
+  "Ketchup",
+  "Schnecke",
+  "Vampir",
+  "Klassenfahrt",
+  "Waffeleisen",
+  "Gute-Nacht-Geschichte"
+ ]
+}

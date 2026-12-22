@@ -13,6 +13,9 @@ COPY --from=build /app/platform/client/dist ./client
 COPY --from=build /app/games/spruchreif/voice ./games/spruchreif/voice
 # ... and its show music: pre-rendered loops (scripts/music)
 COPY --from=build /app/games/spruchreif/music ./games/spruchreif/music
+# Schwindel's moderator and music
+COPY --from=build /app/games/schwindel/voice ./games/schwindel/voice
+COPY --from=build /app/games/schwindel/music ./games/schwindel/music
 RUN mkdir -p /app/state && chown node:node /app/state
 USER node
 EXPOSE 8080

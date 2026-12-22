@@ -1,0 +1,100 @@
+{
+  "tracks": {
+    "lounge": {
+      "bpm": 96,
+      "bars": 16,
+      "loop": 40,
+      "stems": {
+        "base": {
+          "file": "lounge-base.mp3",
+          "start": 0.284558,
+          "v": "9c458b3d10"
+        },
+        "rhythm": {
+          "file": "lounge-rhythm.mp3",
+          "start": 0.275057,
+          "v": "b8d7b6e012"
+        }
+      }
+    },
+    "sneak": {
+      "bpm": 104,
+      "bars": 16,
+      "loop": 36.923084,
+      "stems": {
+        "base": {
+          "file": "sneak-base.mp3",
+          "start": 0.284558,
+          "v": "b24fcbc615"
+        },
+        "rhythm": {
+          "file": "sneak-rhythm.mp3",
+          "start": 0.275057,
+          "v": "4b001fafe7"
+        },
+        "urgency": {
+          "file": "sneak-urgency.mp3",
+          "start": 0.275057,
+          "v": "3a1369d72b"
+        }
+      }
+    },
+    "tension": {
+      "bpm": 112,
+      "bars": 16,
+      "loop": 34.285714,
+      "stems": {
+        "base": {
+          "file": "tension-base.mp3",
+          "start": 0.284558,
+          "v": "a110f4417b"
+        },
+        "rhythm": {
+          "file": "tension-rhythm.mp3",
+          "start": 0.275057,
+          "v": "e2ef4ae0df"
+        },
+        "urgency": {
+          "file": "tension-urgency.mp3",
+          "start": 0.275057,
+          "v": "e420677773"
+        }
+      }
+    },
+    "reveal": {
+      "bpm": 88,
+      "bars": 8,
+      "loop": 21.818186,
+      "stems": {
+        "base": {
+          "file": "reveal-base.mp3",
+          "start": 0.284558,
+          "v": "65ea86744f"
+        },
+        "rhythm": {
+          "file": "reveal-rhythm.mp3",
+          "start": 0.275057,
+          "v": "3c9130d35f"
+        }
+      }
+    },
+    "finale": {
+      "bpm": 152,
+      "bars": 16,
+      "loop": 25.263152,
+      "stems": {
+        "base": {
+          "file": "finale-base.mp3",
+          "start": 0.284558,
+          "v": "472190df6b"
+        },
+        "rhythm": {
+          "file": "finale-rhythm.mp3",
+          "start": 0.275057,
+          "v": "222389741a"
+        }
+      }
+    }
+  },
+  "pad": 0.25
+}

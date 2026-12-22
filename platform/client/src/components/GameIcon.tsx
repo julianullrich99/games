@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n';
 
 /** Games with an illustration in /art/games (scripts/gen-art.mjs); others show their emoji */
-const ART = new Set(['estimate', 'hitster', 'spruchreif']);
+const ART = new Set(['estimate', 'hitster', 'spruchreif', 'schwindel']);
 
 export function GameIcon({ id, size = 40, className = '' }: { id: string; size?: number; className?: string }) {
   const { gameT } = useI18n();
